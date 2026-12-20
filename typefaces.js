@@ -41,7 +41,7 @@ window.KomaFonts=function(redraw){
   ['Macondo','macondo','Dark Reborn']
  ];
  const theme=document.createElement('optgroup');theme.label='Fantasy & Gothic';
- const personal=document.createElement('optgroup');personal.label='My fonts · this session';
+ const personal=document.createElement('optgroup');personal.label='My fonts';
  function displayOption(group,title,n,example){
   const item=new Option(title,alias(n)+',Komakaiseidecol,serif');
   item.dataset.files=n+' kaisei-decol';item.dataset.example=example;
@@ -49,12 +49,12 @@ window.KomaFonts=function(redraw){
  }
  for(const args of fantasy)displayOption(theme,...args);
  select.insertBefore(theme,optgroup);
- // Keep user-supplied fonts in this document only. Never put file names in CSS.
+ // Keep font data in the project. Never put file names in CSS.
  const local=document.createElement('div'),pick=document.createElement('button'),input=document.createElement('input'),status=document.createElement('small');
  local.className='fontImport';pick.type='button';pick.textContent='Load font from device';
  input.type='file';input.hidden=true;input.accept='.woff,.woff2,.ttf,.otf';
  status.setAttribute('role','status');
- status.textContent='TTF, OTF, WOFF or WOFF2 · This session only';
+ status.textContent='TTF, OTF, WOFF or WOFF2 · Included in project files';
  local.append(pick,input,status);preview.after(local);
  let id=0;
  pick.onclick=()=>input.click();
@@ -63,15 +63,25 @@ window.KomaFonts=function(redraw){
   input.value='';pick.disabled=true;status.textContent='Reading font…';
   try{
    const n='local'+(++id);
-   const face=await new FontFace(alias(n),await file.arrayBuffer(),{weight:'100 900'}).load();
-   document.fonts.add(face);cache.set(n,Promise.resolve(face));
-   if(!personal.isConnected)select.append(personal);
-   const item=displayOption(personal,file.name.replace(/\.[^.]+$/,''),n,'Moon Crest');
+   const item=await addLocal(n,file.name.replace(/\.[^.]+$/,''),file);
    item.selected=true;select.dispatchEvent(new Event('change',{bubbles:true}));
-   status.textContent='Loaded for this session only.'
+   status.textContent='This font will be included in your project.'
   }catch{status.textContent='Could not read this font. Try a TTF, OTF, WOFF or WOFF2 file.'}
   finally{pick.disabled=false}
  };
+ const userFonts=new Map();
+ async function addLocal(n,title,file,assetId=crypto.randomUUID()){
+  const face=await new FontFace(alias(n),await file.arrayBuffer(),{weight:'100 900'}).load();
+  document.fonts.add(face);cache.set(n,Promise.resolve(face));
+  id=Math.max(id,Number(n.slice(5)));
+  userFonts.set(n,{file,title,id:assetId,limit:0});
+  if(!personal.isConnected)select.append(personal);
+  return displayOption(personal,title,n,'Moon Crest')
+ }
+ window.KomaFontStore={local:userFonts,add:addLocal,async ensure(families){
+  const options=[...select.options].filter(item=>families.includes(item.value));
+  await Promise.allSettled(options.flatMap(item=>(item.dataset.files?.split(' ')||[]).map(load)))
+ }};
  function load(n){
  if(modern[n]&&!cache.has(n)){
   const result=Promise.all([400,700].map(async weight=>{
@@ -88,12 +98,15 @@ window.KomaFonts=function(redraw){
  }
  const exports=[...document.querySelectorAll('#save,#type,#overlay')];let version=0;
  async function update(){
- let ticket=++version,option=select.selectedOptions[0],files=option.dataset.files?.split(' ')||[];
+ let ticket=++version,option=select.selectedOptions[0],files=option?.dataset.files?.split(' ')||[];
  window.KomaFontsBusy=!!files.length;preview.hidden=!files.length;
  exports.forEach(b=>b.disabled=!!files.length);
  sample.textContent='';note.textContent='Loading typeface…';
  try{
- await Promise.all(files.map(load));if(ticket!==version)return;
+ // Don't discard a working embedded font if the optional Japanese fallback is offline.
+ if(userFonts.has(files[0]))await Promise.allSettled(files.slice(1).map(load));
+ else await Promise.all(files.map(load));
+ if(ticket!==version)return;
  sample.style.font='400 23px/1.65 '+option.value;sample.textContent=option.dataset.example?option.dataset.example+'　月夜':'WINTER　冬の光';
  note.textContent=option.dataset.example?option.text+' / Kaisei Decol':files.map(f=>f.split('-').map(x=>x[0].toUpperCase()+x.slice(1)).join(' ')).join(' / ');
  }catch{
@@ -104,3 +117,4 @@ window.KomaFonts=function(redraw){
  }
  select.addEventListener('change',update);update()
 }
+

@@ -80,7 +80,7 @@ window.Layers=(()=>{
  function draw(g,jobs,only=false){
   if(!list.length)list=Object.keys(jobs).map(layer);
   const w=g.canvas.width,h=g.canvas.height,preview=g.canvas===c&&!only;
-  if(preview){hits=[];boxes.clear()}
+  if(preview){hits=[];boxes.clear();styles.clear()}
   for(const l of list){
    if(l.hidden||only&&(l.photo||l.name==='Photos'))continue;
    g.save();
@@ -107,6 +107,13 @@ window.Layers=(()=>{
     }else{
      g.setTransform(matrix.multiply(g.getTransform()));
      g.fillText=function(text,x,y,max){
+      if(preview&&!styles.has(l))styles.set(l,g.fillStyle);
+      const override=l.fixedFont||l.color;
+      if(override){
+       g.save();
+       if(l.color)g.fillStyle=l.color;
+       if(l.fixedFont)g.font=g.font.replace(/(px)\s+.+$/,'$1 '+l.fixedFont)
+      }
       const m=g.measureText(text);
       // A template can fit a line to its designed slot, always on both axes.
       // Free layers never get a maxWidth, even when wider than the artboard.
@@ -122,9 +129,9 @@ window.Layers=(()=>{
        include(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys))
       }
       paintEffect(g,l,()=>fill.call(g,text,x,y),()=>g.strokeText(text,x,y));
-      if(fit<1)g.restore()
+      if(fit<1)g.restore();if(override)g.restore()
      };
-     jobs[l.name]?.()
+     const job=l.source||l.name;if(Object.hasOwn(jobs,job))jobs[job]()
     }
     if(preview&&left!==Infinity){
      const x=(left+right)/2,y=(top+bottom)/2,center=matrix.transformPoint({x,y});
@@ -133,7 +140,137 @@ window.Layers=(()=>{
     }
    }finally{g.fillText=fill;g.restore()}
   }
-  if(preview)controls?.render()
+  if(preview){groupBox();controls?.render()}
+ }
+ // Selection is transient. Only group membership and the transformed poses
+ // belong to the document, so ungroup never has to rasterize an element.
+ let multi=false,marked=new Set(),clipboard=null,angle=0;
+ const batch={multi:true,x:0,y:0,size:100,begin:batchGesture};
+ const styles=new Map();
+ const members=()=>list.filter(l=>marked.has(l.name));
+ const family=l=>l?.group?list.filter(s=>s.group===l.group):l?[l]:[];
+ const target=()=>marked.size>1?batch:selected();
+ const unique=prefix=>{let name;do{name=prefix+' '+(++serial)}while(find(name));return name};
+ function focus(l){
+  active=l?.name;marked=new Set(family(l).map(s=>s.name));angle=l?.groupAngle||0;multi=false
+ }
+ function toggle(l){
+  if(!l||l.name==='Photos'||family(l).some(a=>a.locked||a.hidden))return;
+  const remove=marked.has(l.name);
+  if(remove&&marked.size===family(l).length)return;
+  for(const member of family(l))remove?marked.delete(member.name):marked.add(member.name);
+  active=remove?members().at(-1)?.name:l.name;
+  angle=0;sync();controls.show()
+ }
+ function groupBox(){
+  boxes.delete(batch);
+  if(marked.size<2)return;
+  const layers=members();
+  batch.locked=layers.some(l=>l.locked||l.hidden||!boxes.has(l));
+  if(batch.locked)return;
+  const w=c.width,h=c.height,co=Math.cos(angle),si=Math.sin(angle);
+  let x1=Infinity,x2=-Infinity,y1=Infinity,y2=-Infinity;
+  for(const l of layers){
+   const b=boxes.get(l),x=b.cx*w*co+b.cy*h*si,y=b.cy*h*co-b.cx*w*si;
+   const a=Math.abs(Math.cos(b.angle-angle)),d=Math.abs(Math.sin(b.angle-angle));
+   const u=(a*b.width*w+d*b.height*h)/2,v=(a*b.height*h+d*b.width*w)/2;
+   x1=Math.min(x1,x-u);x2=Math.max(x2,x+u);y1=Math.min(y1,y-v);y2=Math.max(y2,y+v)
+  }
+  const x=(x1+x2)/2,y=(y1+y2)/2;
+  batch.angle=angle;batch.size=100;
+  boxes.set(batch,{cx:(x*co-y*si)/w,cy:(x*si+y*co)/h,width:(x2-x1)/w,height:(y2-y1)/h,angle})
+ }
+ function batchGesture(){
+  const b=boxes.get(batch),w=c.width,h=c.height;
+  const poses=members().map(l=>({l,box:boxes.get(l),size:l.size??100,ga:l.groupAngle||0}));
+  const min=Math.max(...poses.map(p=>1/p.size)),max=Math.min(...poses.map(p=>500/p.size));
+  return (ratio,rotation)=>{
+   const k=Math.min(max,Math.max(min,ratio)),delta=rotation-b.angle,co=Math.cos(delta),si=Math.sin(delta);
+   angle=rotation;
+   for(const {l,box,size,ga} of poses){
+    const x=(box.cx-b.cx)*w,y=(box.cy-b.cy)*h;
+    if(!l.custom){l.px=box.px;l.py=box.py}
+    l.x=b.cx+(x*co-y*si)*k/w-(l.custom?.5:box.px);
+    l.y=b.cy+(x*si+y*co)*k/h-(l.custom?.5:box.py);
+    l.size=size*k;l.angle=box.angle+delta;
+    if(l.group)l.groupAngle=ga+delta
+   }
+  }
+ }
+ function selectionUI(){
+  groupBox();
+  const l=selected(),chosen=members(),many=chosen.length>1;
+  const grouped=!!l?.group&&chosen.every(m=>m.group===l.group);
+  const invalid=!l||l.name==='Photos'||chosen.some(m=>m.hidden||m.locked);
+  $('layerActions').hidden=!l;
+  $('multiSelect').setAttribute('aria-pressed',multi);
+  $('multiSelect').textContent=multi?'Done ('+chosen.length+')':'Select multiple';
+  $('multiSelect').disabled=!multi&&list.filter(m=>m.name!=='Photos'&&!m.hidden&&!m.locked).length<2;
+  $('joinLayers').hidden=!many;$('joinLayers').textContent=grouped?'Ungroup':'Group';
+  $('joinLayers').disabled=!grouped&&invalid;
+  $('duplicate').disabled=invalid;
+  $('copyStyle').disabled=!l||many||l.name==='Photos';
+  $('pasteStyle').disabled=!clipboard||invalid||!chosen.some(m=>!!m.photo===clipboard.photo);
+  $('replaceLayer').hidden=!l?.photo||many;
+  $('replaceLayer').disabled=invalid;
+  $('stack').classList.toggle('picking',multi)
+ }
+ function layerActions(){
+  $('multiSelect').onclick=()=>{
+   if(multi){focus(selected())}
+   else{
+    if(selected()?.name==='Photos'||selected()?.hidden||selected()?.locked)focus(list.find(l=>l.name!=='Photos'&&!l.hidden&&!l.locked));
+    multi=true
+   }
+   sync();controls.show()
+  };
+  $('joinLayers').onclick=()=>{
+   const chosen=members(),g=selected().group;
+   if(g&&chosen.every(l=>l.group===g)){
+    for(const l of chosen){delete l.group;delete l.groupAngle}
+   }else{
+    const id=crypto.randomUUID();
+    for(const l of chosen){l.group=id;l.groupAngle=angle}
+   }
+   focus(selected());update();controls.show()
+  };
+  $('duplicate').onclick=()=>{
+   const chosen=members(),newGroup=chosen.length>1?crypto.randomUUID():null;
+   const copies=chosen.map(l=>{
+    const copy={...l,name:unique(l.photo?'Image':l.custom?'Text':(l.source||l.name)+' copy')};
+    if(l.fx)copy.fx={...l.fx};
+    if(!l.custom)copy.source=l.source||l.name;
+    if(newGroup){copy.group=newGroup;copy.groupAngle=angle}
+    copy.x+=.035;copy.y+=.035;
+    return copy
+   });
+   list.splice(list.indexOf(chosen.at(-1))+1,0,...copies);
+   focus(copies.at(-1));update();controls.show()
+  };
+  $('copyStyle').onclick=()=>{
+   const l=selected();
+   clipboard={photo:!!l.photo,custom:!!l.custom,size:l.size??100,opacity:l.opacity??100,
+    color:l.color||styles.get(l),font:l.fixedFont||$('font').value,fx:l.fx&&{...l.fx}};
+   selectionUI();$('layerTip').textContent='Style copied. Select a matching layer and tap Paste style.'
+  };
+  $('pasteStyle').onclick=()=>{
+   const s=clipboard;
+   for(const l of members()){
+    if(l.locked||l.hidden||l.name==='Photos'||!!l.photo!==s.photo)continue;
+    if(s.fx)l.fx={...s.fx};else delete l.fx;
+    if(l.custom)l.opacity=s.opacity;
+    if(!!l.custom===s.custom&&marked.size===1)controls.resize(l,s.size);
+    if(!l.photo){
+     if(s.color)l.color=s.color;
+     l.fixedFont=s.font
+    }
+   }
+   update();controls.show();$('layerTip').textContent='Style applied.'
+  };
+  $('font').addEventListener('change',e=>{
+   const l=selected();
+   if(!model.blank&&e.bubbles&&l&&!l.locked&&l.fixedFont&&!l.photo){delete l.fixedFont;model.repaint()}
+  })
  }
  function refresh(){model.repaint();window.recordEdit?.()}
  function syncSize(typing=false){
@@ -144,7 +281,7 @@ window.Layers=(()=>{
   $('unwrapLayer').hidden=!l?.wrapEm
  }
  function sync(){
-  controls?.render();
+  selectionUI();controls?.render();
   const l=selected();
   $('stack').replaceChildren();
   if(model.blank){
@@ -160,16 +297,21 @@ window.Layers=(()=>{
   for(const s of [...list].reverse()){
    let row=document.createElement('div');row.className='layerRow';
    for(let [label,action,tip] of [
-    [s.text?.trim()||s.name,()=>choose(s.name),'Select '+s.name],
+    [s.text?.trim()||s.name,()=>multi?toggle(s):choose(s.name),'Select '+s.name],
     [s.hidden?'Show':'Hide',()=>{s.hidden=!s.hidden;update()},'Toggle visibility'],
     [s.locked?'Unlock':'Lock',()=>{s.locked=!s.locked;
-      if(!model.blank&&s.custom&&!s.photo)s.fixedFont=s.locked?($('font').value||'ThinJP,sans-serif'):null;
+      if(!model.blank&&s.custom&&!s.photo){
+       if(s.locked&&!s.fixedFont){s.fixedFont=$('font').value||'ThinJP,sans-serif';s.lockFont=true}
+       else if(!s.locked&&s.lockFont){delete s.fixedFont;delete s.lockFont}
+      }
       update()},'Toggle lock']
    ]){
     const b=document.createElement('button');b.textContent=label;b.title=tip;
     if(!row.children.length){
-     b.setAttribute('aria-pressed',s===l);
-     row.classList.toggle('is-active',s===l)
+     b.setAttribute('aria-pressed',marked.has(s.name));
+     row.classList.toggle('is-active',marked.has(s.name));
+     if(s.group)row.dataset.grouped='yes';
+     if(multi&&(s.locked||s.hidden||s.name==='Photos'))b.disabled=true
     }else{
      const visibility=row.children.length===1;
      b.title=label+' '+s.name;b.setAttribute('aria-label',b.title);
@@ -186,7 +328,7 @@ window.Layers=(()=>{
   $('lower').disabled=l.locked||!i||list[i-1]?.locked;
   $('editEffects').hidden=l.name==='Photos';
   $('origin').disabled=l.locked||l.name==='Photos';
-  $('delLayer').hidden=!l.custom;
+  $('delLayer').hidden=!l.custom&&!l.source;
   $('extraProps').hidden=l.name==='Photos';
   $('delLayer').disabled=$('extraProps').disabled=l.locked;
   $('layerWords').parentElement.hidden=$('layerColor').hidden=!l.custom||!!l.photo;
@@ -196,12 +338,19 @@ window.Layers=(()=>{
   $('layerTip').textContent=l.locked?'Unlock this layer to edit it.':l.name==='Photos'?'Use Photos to reframe your images.':
     l.custom&&!l.photo?'Drag to move. Use the corner to resize, the side to wrap text and the curve to rotate.':
     'Drag to move. Use a dot to resize and the curve to rotate.';
+  if(l.source)$('layerTip').textContent='Template copy · Shared text, independent position and style.';
+  if(marked.size>1){
+   $('extraProps').hidden=$('delLayer').hidden=$('editEffects').hidden=true;
+   $('raise').disabled=$('lower').disabled=$('origin').disabled=true;
+   $('layerTip').textContent=batch.locked?'Show and unlock all members to transform the group.':marked.size+' layers · Drag, resize or rotate together.'
+  }
+  if(multi)$('layerTip').textContent='Tap layer names to select them, then group or transform them together.';
   protect();window.syncEffects?.();window.syncPalette?.()
  }
- function choose(name){active=name;sync();controls.show()}
+ function choose(name){focus(find(name));sync();controls.show()}
  function update(){sync();refresh()}
  function add(props){
-  const name=(props.photo?'Image ':'Text ')+(++serial);
+  const name=unique(props.photo?'Image':'Text');
   let color='#ffffff';
   if(!props.photo){
    const [r,g,b,a]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
@@ -209,7 +358,7 @@ window.Layers=(()=>{
   }
   if(model.blank&&!props.photo)props.fixedFont=$('font').value;
   list.push({...layer(name),custom:true,color,size:8,opacity:100,...props});
-  active=name;update();controls.show()
+  focus(find(name));update();controls.show()
  }
  function protect(){
   if(!pane)return;
@@ -229,10 +378,14 @@ window.Layers=(()=>{
  }
  function init(canvas,container,api,alignment,edited){
   c=canvas;pane=container;model=api;model.repaint();
-  active=list.find(l=>l.name!=='Photos')?.name||list[0]?.name;
+  focus(list.find(l=>l.name!=='Photos')||list[0]);
   pane.innerHTML=`
    <div class="line"><button id="addText">Add text</button><button id="addImage">Add image</button></div>
-   <input hidden id="layerFile" type="file" accept="image/*"><small id="layerTip" role="status"></small><div id="stack"></div>
+   <input hidden id="layerFile" type="file" accept="image/*"><small id="layerTip" role="status"></small><div id="layerActions">
+    <button id="multiSelect">Select multiple</button><button id="duplicate">Duplicate</button>
+    <button id="copyStyle">Copy style</button><button id="pasteStyle">Paste style</button>
+    <button id="joinLayers">Group</button><button id="replaceLayer">Replace image</button>
+   </div><div id="stack"></div>
    <div class="line"><button id="raise">Move up</button><button id="lower">Move down</button><button id="origin">Reset position</button></div>
 
    <fieldset id="extraProps">
@@ -247,15 +400,20 @@ window.Layers=(()=>{
     <label>Opacity<input type="range" id="layerOpacity" min="5" max="100"></label><button id="layerColor">Choose text color</button>
    </fieldset>
    <button id="delLayer">Delete layer</button>`;
-  controls=KomaTransform(c,selected,boxes,()=>{syncSize();model.repaint()},()=>{edited();window.recordEdit?.()});
+  layerActions();
+  controls=KomaTransform(c,target,boxes,()=>{syncSize();model.repaint()},edited);
   $('addText').onclick=()=>{add({text:'New text'});$('layerWords').select()};
-  $('addImage').onclick=()=>$('layerFile').click();
+  let replace;
+  $('replaceLayer').onclick=()=>{replace=selected();$('layerFile').click()};
+  $('addImage').onclick=()=>{replace=null;$('layerFile').click()};
   $('layerFile').onchange=async e=>{
    const file=e.target.files[0];if(!file)return;e.target.value='';
    let url=URL.createObjectURL(file),img=new Image();img.src=url;
-   try{await img.decode();add({photo:img,size:50})}catch{$('layerTip').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url)}
+   try{await img.decode();KomaFiles.track(img,file);
+    if(replace&&list.includes(replace)&&!replace.locked){replace.photo=img;update()}
+    else add({photo:img,size:50})}catch{$('layerTip').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url)}
   };
-  $('delLayer').onclick=()=>{list.splice(list.indexOf(selected()),1);active=list.at(-1)?.name;update()};
+  $('delLayer').onclick=()=>{list.splice(list.indexOf(selected()),1);focus(list.at(-1));update()};
   for(const [id,d] of [['raise',1],['lower',-1]])$(id).onclick=()=>{
    let i=list.indexOf(selected());[list[i],list[i+d]]=[list[i+d],list[i]];update()
   };
@@ -291,23 +449,27 @@ window.Layers=(()=>{
    const hit=hits.slice().reverse().find(a=>x>=a.x-px&&x<=a.r+px&&y>=a.y-py&&y<=a.b+py&&
     (!a.l.custom||controls.contains(x,y,px*c.width,a.l)));
    // Leave the open areas of multi-part layouts available for photo panning.
-   const l=hit?.l||(controls.contains(x,y,px*c.width)&&(!pane.hidden||selected().custom)?selected():null);
+   const l=hit?.l||(controls.contains(x,y,px*c.width)&&(!pane.hidden||target().custom||target().multi)?selected():null);
    if(!l||l.name==='Photos'){
     controls.show(false);
     if(find('Photos')?.locked||find('Photos')?.hidden)e.stopImmediatePropagation();
     return
    }
    e.stopImmediatePropagation();
-   if(active!==l.name)choose(l.name);else controls.show();
-   if(l.locked||l.hidden)return;
+   if(e.shiftKey||multi&&!marked.has(l.name)){multi=true;toggle(l);return}
+   if(!marked.has(l.name))choose(l.name);else controls.show();
+   const subject=target();
+   if(subject.locked||subject.hidden)return;
    c.setPointerCapture(e.pointerId);
-   drag={l,x:x-l.x,y:y-l.y,id:e.pointerId,snap:alignment.begin(hits,l),startX:e.clientX,startY:e.clientY}
+   const poses=members().map(layer=>({layer,x:layer.x,y:layer.y}));
+   const guides=subject.multi?hits.map(h=>marked.has(h.l.name)?{...h,l:subject}:h):hits;
+   drag={l:subject,poses,x:x-subject.x,y:y-subject.y,id:e.pointerId,snap:alignment.begin(guides,subject),startX:e.clientX,startY:e.clientY}
   },true);
   c.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
    e.stopImmediatePropagation();
    const {l,snap}=drag;
-   if(l.locked||l.hidden||!list.includes(l)){finish();return}
+   if(l.locked||l.hidden||l!==target()){finish();return}
    if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<2)return;
    drag.moved=true;
    const r=c.getBoundingClientRect(),[x,y]=coords(e,r);
@@ -322,7 +484,9 @@ window.Layers=(()=>{
    let dx=clamp(x-drag.x,maxX),dy=clamp(y-drag.y,maxY);
    if(snap&&!e.altKey)[dx,dy]=snap(dx,dy,Math.max(maxX,maxY),r);
    else alignment.reset();
-   l.x=clamp(dx,maxX);l.y=clamp(dy,maxY);
+   if(l.multi){
+    for(const p of drag.poses){p.layer.x=p.x+dx;p.layer.y=p.y+dy}
+   }else{l.x=clamp(dx,maxX);l.y=clamp(dy,maxY)}
    model.repaint()
   },true);
   function finish(e){
@@ -337,6 +501,7 @@ window.Layers=(()=>{
   c.addEventListener('pointerdown',()=>protect());
   sync()
  }
- return {paintEffect,draw,init,selected,choose,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,restore:s=>{list=s;if(!selected())active=list.at(-1)?.name;sync();model.repaint()}}
+ return {paintEffect,draw,init,selected,choose,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,viewChanged:()=>controls?.render(),
+ restore:(s,name)=>{list=s;focus(find(name)||selected()||list.at(-1));sync();model.repaint()}}
 })();
 

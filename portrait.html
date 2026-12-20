@@ -1,7 +1,7 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="transform.js?v=grips1"></script><script src="layers.js?v=grips1"></script><meta name="theme-color" content="#0a0d14">
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="transform.js?v=p1"></script><script src="layers.js?v=p1"></script><meta name="theme-color" content="#0a0d14">
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css?v=grips1"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
-<script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js?v=grips1"></script><script defer src="palette.js"></script><link rel=icon href=logo.png><title>Portrait · KOMA.</title>
-<script src="typefaces.js"></script>
+<link rel="stylesheet" href="projects.css?v=p1"><script src="projects.js?v=p1"></script><script defer src="ui.js"></script><script defer src="export.js?v=p1"></script><script defer src="alignment.js"></script><script defer src="viewport.js?v=p1"></script><script defer src="studio.js?v=p1"></script><script defer src="palette.js"></script><link rel=icon href=logo.png><title>Portrait · KOMA.</title>
+<script src="typefaces.js?v=p1"></script>
 
 <main><figure><canvas lang=ja width=2172 height=3072 aria-label="Portrait preview"></canvas></figure>
 <aside><h1>Portrait</h1>
@@ -99,7 +99,7 @@ jobs[groups[5].title]=()=>group(5,right?180:890,1390,(t,r)=>{
 });Layers.draw(g,jobs,only);g.restore()}
 function setPhoto(p){img=p;u=v=0;z=1;$('#zoom').value=1;$('#msg').textContent='';updateCards();draw()}
 $('#sample').onclick=()=>setPhoto(sample);$('#photo').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let url=URL.createObjectURL(f),p=new Image();p.src=url;try{await p.decode();setPhoto(p);window.recordEdit?.()}catch{$('#msg').textContent='Try a JPG or PNG file.'}finally{URL.revokeObjectURL(url);e.target.value=''}};
+$('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let url=URL.createObjectURL(f),p=new Image();p.src=url;try{await p.decode();KomaFiles.track(p,f);setPhoto(p);window.recordEdit?.()}catch{$('#msg').textContent='Try a JPG or PNG file.'}finally{URL.revokeObjectURL(url);e.target.value=''}};
 $('#zoom').oninput=e=>{let next=+e.target.value;u*=next/z;v*=next/z;z=next;draw()};
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,u,v]};
 c.onpointermove=e=>{if(drag){let k=W/c.getBoundingClientRect().width;u=drag[2]+(e.clientX-drag[0])*k;v=drag[3]+(e.clientY-drag[1])*k;draw()}};
@@ -107,7 +107,7 @@ c.onpointerup=c.onpointercancel=()=>drag=null;
 draw();
 aspectPicker(c,2172,3072,(w,h)=>{let k=Math.max(w/img.width,h/img.height)/Math.max(W/img.width,H/img.height)/2||1;u*=k;v*=k;c.width=w;c.height=h;W=w/2;H=h/2;draw()});
 window.KomaModel={
- exportName:()=>'KOMA-Portrait',dimensions:()=>[c.width,c.height],ready:()=>img===sample&&!sample.complete?sample.decode():null,
+ stock:[sample,emptyPhoto],exportName:()=>'KOMA-Portrait',dimensions:()=>[c.width,c.height],ready:()=>img===sample&&!sample.complete?sample.decode():null,
  render(out,only){
   const live=g;
   try{g=out.getContext('2d');draw(only)}finally{g=live}

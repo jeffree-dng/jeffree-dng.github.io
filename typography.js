@@ -166,7 +166,7 @@ for(const key of ['ink','box','reverse','paper','tintPhoto','zoom','border'])$(k
 $('add').onclick=()=>$('file').click();
 function replace(img){photo=img;offset=[.5,.5];$('zoom').value=1;$('tintPhoto').value=0;$('add').textContent=img?'Replace photo':'Add photo';paint()}
 $('remove').onclick=()=>replace(null);
-$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;let url=URL.createObjectURL(file),img=new Image();img.src=url;try{await img.decode();replace(img);window.recordEdit?.();$('notice').textContent=''}catch{$('notice').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url);e.target.value=''}};
+$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;let url=URL.createObjectURL(file),img=new Image();img.src=url;try{await img.decode();KomaFiles.track(img,file);replace(img);window.recordEdit?.();$('notice').textContent=''}catch{$('notice').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url);e.target.value=''}};
 page.onpointerdown=e=>{if(collage.checked)return startPan(e);if(photo){page.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...offset]}};
 page.onpointermove=e=>{if(collage.checked)return panTile(e);if(!drag||!photo)return;let k=W/page.clientWidth;fit().forEach((d,i)=>{if(d>.01)offset[i]=Math.min(1,Math.max(0,drag[2+i]-((i?e.clientY:e.clientX)-drag[i])*k/d))});paint()};
 page.onlostpointercapture=()=>{drag=pan=null};

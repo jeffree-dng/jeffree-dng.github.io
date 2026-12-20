@@ -16,7 +16,11 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   const l=selected(),b=boxes.get(l);
   root.hidden=!visible||!b||l.locked||l.hidden;
   if(root.hidden)return;
-  const {width:w,height:h}=canvas.getBoundingClientRect();
+  const rect=canvas.getBoundingClientRect(),{width:w,height:h}=rect;
+  const surface=canvas.closest('.stage'),stage=surface.getBoundingClientRect();
+  const zoom=surface.querySelector('.viewTools')?.getBoundingClientRect();
+  const x0=Math.max(6,stage.left-rect.left+19),x1=Math.min(w-6,stage.right-rect.left-19);
+  const y0=Math.max(6,stage.top-rect.top+19),y1=Math.min(h-6,stage.bottom-rect.top-19);
   if(!w||!h)return;
   const x=b.cx*w,y=b.cy*h,cos=Math.cos(b.angle),sin=Math.sin(b.angle);
   const a=Math.max(25,b.width*w/2+6),d=Math.max(12,b.height*h/2+6);
@@ -25,8 +29,8 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   // A grip can be pinned to the visible edge. The artwork is never clamped.
   const placed=[];
   function place(button,u,v,label){
-   let xx=clamp(x+u*cos-v*sin,6,w-6),yy=clamp(y+u*sin+v*cos,6,h-6);
-   const clear=(i,j)=>placed.every(([x,y])=>Math.hypot(i-x,j-y)>=38);
+   let xx=clamp(x+u*cos-v*sin,x0,x1),yy=clamp(y+u*sin+v*cos,y0,y1);
+   const clear=(i,j)=>(!zoom||i+rect.left>zoom.right+18||j+rect.top<zoom.top-18)&&placed.every(([x,y])=>Math.hypot(i-x,j-y)>=38);
    if(!clear(xx,yy)||Math.hypot(xx-x,yy-y)<21){
     // Find the nearest available grip position, including the opposite edge
     // when a narrow selection is pressed up against the bottom of the page.
@@ -35,7 +39,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
      candidates.push([x+du*cos-dv*sin,y+du*sin+dv*cos])
     }
     for(const dist of [40,80])for(const [u,v] of [[1,0],[-1,0],[0,-1],[0,1]])candidates.push([xx+u*dist,yy+v*dist]);
-    const options=candidates.filter(([i,j])=>i>=6&&i<=w-6&&j>=6&&j<=h-6&&clear(i,j)&&Math.hypot(i-x,j-y)>=21);
+    const options=candidates.filter(([i,j])=>i>=x0&&i<=x1&&j>=y0&&j<=y1&&clear(i,j)&&Math.hypot(i-x,j-y)>=21);
     const dist=([i,j])=>Math.hypot(i-xx,j-yy);
     if(button===rotate&&options.includes(candidates[0]))[xx,yy]=candidates[0];
     else if(options.length)[xx,yy]=options.sort((a,b)=>dist(a)-dist(b))[0]
@@ -61,7 +65,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
  }
  // Rebase a transformed group if editing its contents changed its ink center.
  function pivot(l,b){
-  if(l.custom)return;
+  if(l.custom||l.multi)return;
   l.px=b.px;l.py=b.py;l.x=b.cx-b.px;l.y=b.cy-b.py
  }
  function resize(l,n,anchor=true){
@@ -75,7 +79,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   const r=canvas.getBoundingClientRect(),x=r.left+b.cx*r.width,y=r.top+b.cy*r.height;
   const dx=e.clientX-x,dy=e.clientY-y;
   button.setPointerCapture(e.pointerId);
-  gesture={id:e.pointerId,l,b,mode:button.dataset.grip,startX:e.clientX,startY:e.clientY,
+  gesture={id:e.pointerId,l,b,apply:l.begin?.(),mode:button.dataset.grip,startX:e.clientX,startY:e.clientY,
    x,y,dx,dy,size:l.size??100,em:Math.min(r.width,r.height)*(l.size??100)/100,width:r.width*b.width};
  }
  function change(e){
@@ -101,7 +105,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
    const radius2=Math.max(1,g.dx*g.dx+g.dy*g.dy);
    resize(l,g.size*(1+(dx*g.dx+dy*g.dy)/radius2),false)
   }
-  repaint()
+  g.apply?.(l.size/100,l.angle);repaint()
  }
  function finish(e){
   if(!gesture||e&&gesture.id!==e.pointerId)return;
@@ -116,14 +120,14 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   if(!b||l.locked||l.hidden||gesture)return;
   let direction={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];
   if(!direction)return;
-  e.preventDefault();pivot(l,b);
+  e.preventDefault();pivot(l,b);const apply=l.begin?.();
   const step=direction*(e.shiftKey?10:1);
   if(e.target===rotate)l.angle=b.angle+step*Math.PI/180;
   else if(e.target===side&&free(l)){
    const size=Math.min(canvas.width,canvas.height)*l.size/100;
    l.wrapEm=Math.max(.25,b.width*canvas.width/size+step*.25)
   }else resize(l,(l.size??100)+step,false);
-  repaint();commit()
+  apply?.(l.size/100,l.angle);repaint();commit()
  });
  window.addEventListener('blur',()=>finish());
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!gesture&&!document.querySelector('dialog[open]'))show(false)});

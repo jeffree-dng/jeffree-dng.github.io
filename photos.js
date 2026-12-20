@@ -6,11 +6,11 @@ window.KomaPhotos=(()=>{
  async function load(file,limit){
   const raw=await createImageBitmap(file);
   const k=limit/Math.max(raw.width,raw.height);
-  if(k>=1)return raw;
+  if(k>=1)return KomaFiles.track(raw,file,limit);
   try{
    const preview=await createImageBitmap(raw,{resizeWidth:Math.max(1,Math.round(raw.width*k)),resizeHeight:Math.max(1,Math.round(raw.height*k)),resizeQuality:'high'});
    originals.set(preview,file);
-   return preview
+   return KomaFiles.track(preview,file,limit)
   }finally{raw.close()}
  }
  async function tile({img,frame,draw},scale,active){
@@ -55,3 +55,4 @@ window.KomaPhotos=(()=>{
  }
  return {load,render}
 })();
+

@@ -75,7 +75,7 @@ if(blank){
  q('#tiles').addEventListener('click',e=>{let b=e.target.closest('button');if(b)last=[...q('#tiles').children].indexOf(b)});
  new MutationObserver(()=>{const n=parseInt(title.textContent);if(n)last=(n-1)%9}).observe(title,{childList:true});
  new MutationObserver(()=>{if(main.hidden&&q('#tiles').children[last])q('#tiles').children[last].dataset.last='1'}).observe(q('#tiles'),{childList:true});
- if(history.state?.editing)history.replaceState(null,'',location.pathname);
+ if(history.state?.editing)history.replaceState(null,'',location.pathname+location.search);
 }else if(mosaic){
  const controls=q('#controls'),tabs=controls.querySelectorAll('.tab');
  tabs.forEach(t=>t.hidden=false);controls.querySelector('nav').remove();
@@ -126,17 +126,15 @@ new MutationObserver(ratio).observe(canvas,{attributes:true,attributeFilter:['wi
 let dirty=false;
 const warn=e=>{e.preventDefault();e.returnValue=true};
 function edited(){if(!dirty){dirty=true;window.addEventListener('beforeunload',warn)}}
-aside.addEventListener('input',e=>{if(e.isTrusted&&!e.target.matches('#target,.dest,.tone'))edited()});aside.addEventListener('change',e=>{if(e.isTrusted&&!e.target.matches('#target,.dest,.tone'))edited()});
-canvas.addEventListener('pointermove',e=>{if(e.buttons)edited()});
-aside.addEventListener('click',e=>{if(e.target.closest('#allEffects,#iki button,#clearPortrait,#original,#mix,#remove,#drop,#empty,#clearPic,#reset,#fit,#sample,.chips button'))edited()});
 function toast(message){
  main.querySelector('.toast')?.remove();
  const msg=el('div','toast',message);msg.setAttribute('role','status');main.append(msg);setTimeout(()=>msg.remove(),3500)
 }
+let projects;
 const exporter=KomaExport({
+ project:()=>projects,
  model:window.KomaModel,summary,overlay:!!overlay,
  complete({only,format}){
-  if(!only){window.removeEventListener('beforeunload',warn);dirty=false}
   toast(format+' download started')
  },
  showPhotos(){if(main.classList.contains('large'))enlarge();switchTool(0)}
@@ -153,7 +151,7 @@ window.addEventListener('storage',exporter.update);
 // Snapshot editable data only. Reuse decoded photo references across steps.
 const model=window.KomaModel;
 const alignment=KomaAlignment(artboard,expand);
-Layers.init(canvas,panes[4],model,alignment,edited);
+Layers.init(canvas,panes[4],model,alignment,()=>window.recordEdit?.());
 let pendingPhotos=0;
 for(const field of aside.querySelectorAll('input[type=file]')){
  const read=field.onchange;
@@ -187,7 +185,7 @@ function snapshot(){
   }
   return v
  });
- return {state,key,context:model.context()}
+ return {state,key,context:model.context(),active:Layers.selected()?.name}
 }
 let current=type?null:snapshot();
 function buttons(){undo.disabled=!before.length;redo.disabled=!after.length}
@@ -196,7 +194,7 @@ function busy(){return q('#collageTools')?.disabled||q('#controls')?.disabled}
 function record(e){
  if(restoring||main.hidden||busy())return;
  const next=snapshot();
- if(!current){current=next;return}
+ if(!current){current=next;projects?.changed();return}
  if(next.key===current.key){current.context=next.context;return}
  const field=e?.target,now=performance.now();
  const continuous=field?.matches('textarea,#layerPercent,input[type=text],input:not([type]),input[type=range],input[type=color]')||field?.type==='text';
@@ -204,7 +202,7 @@ function record(e){
   before.push(current);if(before.length>40)before.shift()
  }
  typing=continuous?field:null;when=now;lastSession=session;
- current=next;after.length=0;buttons()
+ current=next;after.length=0;buttons();projects?.changed()
 }
 // Let native pointerdown select the tile. Delay movement only within tap slop.
 function enableSwap(canvas,adapter){
@@ -270,12 +268,11 @@ function enableSwap(canvas,adapter){
  document.addEventListener('pointerdown',()=>{if(press){adapter.stop();clear()}},true)
 }
 if(model.swap)enableSwap(canvas,model.swap);
-window.recordEdit=()=>{if(blank)edited();record()};
+window.recordEdit=()=>record();
 document.addEventListener('pointerdown',()=>session++,true);
 document.addEventListener('focusout',()=>typing=null);
 for(const name of ['click','input','change'])document.addEventListener(name,e=>{
  if(e.target.matches('select,input[type=checkbox]')&&name!=='change')return;
- if(e.target.closest('.layerRow,#raise,#lower,#origin,#addText,#delLayer'))edited();
  if(!e.target.closest('main,#tiles')||e.target.closest('.history')||e.target.type==='file')return;
  record(e)
 });
@@ -289,10 +286,10 @@ function step(from,to){
   const resized=controls[0].value!==state.inputs[0],fontChanged=controls[1].value!==state.inputs[1];
   controls.forEach((e,i)=>e[e.type==='checkbox'?'checked':'value']=state.inputs[i]);
   if(resized)controls[0].onchange();
-  model.restore(copy(state.data),context);Layers.restore(copy(state.layers));
+  model.restore(copy(state.data),context);Layers.restore(copy(state.layers),current.active);
   if(fontChanged)controls[1].dispatchEvent(new Event('change'));
   q('#idol .dest')?.dispatchEvent(new Event('change'));
-  exporter.update();edited();buttons()
+  exporter.update();edited();buttons();projects?.changed()
  }finally{restoring=false}
 }
 undo.onclick=()=>step(before,after);redo.onclick=()=>step(after,before);
@@ -319,6 +316,27 @@ function queue(){if(!pending)pending=requestAnimationFrame(()=>{pending=0;values
 for(const event of ['input','change','click','pointerdown'])document.addEventListener(event,queue);
 window.addEventListener('load',queue);
 values();
+KomaViewport(stage,artboard,canvas);
+projects=KomaFiles.init({
+ main,title,canvas,model,toast,edited,
+ view:mosaic&&location.search.includes('diamond')?'diamond':main.dataset.view,
+ saved(){dirty=false;window.removeEventListener('beforeunload',warn)},
+ snapshot(){const {state,context,active}=snapshot();return {state,context,active}},
+ restore(data){
+  const {state,context,active}=data;
+  if(state.inputs.length!==controls.length)throw Error('Different editor version');
+  restoring=true;
+  try{
+   controls.forEach((e,i)=>e[e.type==='checkbox'?'checked':'value']=state.inputs[i]);
+   if(controls[0].value)controls[0].onchange();
+   model.restore(state.data,context);
+   Layers.restore(state.layers,active);
+   controls[1].dispatchEvent(new Event('change'));
+   window.syncPalette?.();exporter.update();values();
+   before.length=after.length=0;current=snapshot();buttons()
+  }finally{restoring=false}
+ }
+});
 if(window.visualViewport){
  const resize=()=>{main.style.setProperty('--vh',visualViewport.height+'px');main.classList.toggle('typing',visualViewport.height<innerHeight*.78)};
  if(window===window.top){visualViewport.addEventListener('resize',resize);resize()}

@@ -42,7 +42,7 @@ $('reset').onclick=()=>{Object.assign(active(),crop(!active().img&&$('target').s
 ['photo','avatar'].forEach((k,j)=>$(k).onclick=()=>{upload=[side,j];$('file').click()});
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;let [i,j]=upload,url=URL.createObjectURL(f),img=new Image();img.src=url;
- try{await img.decode();let p=profiles[i];p.pics[j]={...crop(),img,y:.5};
+ try{await img.decode();KomaFiles.track(img,f);let p=profiles[i];p.pics[j]={...crop(),img,y:.5};
  if(!j&&!p.pics[1].img)p.pics[1]=crop(true);select(i,j);window.recordEdit?.();$('error').textContent=''}
  catch{$('error').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url);e.target.value=''}
 };

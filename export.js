@@ -1,6 +1,6 @@
 /* All editors re-render their layout on an independent canvas. Only the
    latest encoded file can be downloaded, even after rapid quality changes. */
-window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
+window.KomaExport = function({model,summary,overlay,complete,showPhotos,project}){
  const key='koma.export.v1',types={png:'PNG',jpeg:'JPEG',webp:'WebP'};
  const suffix={png:'png',jpeg:'jpg',webp:'webp'};
  const sizes={compact:'Compact',social:'HD',original:'Original',large:'4K',custom:'Custom'};
@@ -10,6 +10,7 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
   <div class="exportHead"><h2 id="exportTitle">Export image</h2>
    <button class="dismiss" aria-label="Close export" autofocus></button></div>
   <div class="exportBody">
+   <label>Project name<input id="exportName" maxlength="80" autocomplete="off" placeholder="Untitled"></label>
    <div class="exportFile">
     <div class="mini"><canvas width="1" height="1" aria-hidden="true"></canvas></div>
     <div><strong id="fileName"></strong><small id="pixelSize"></small>
@@ -85,6 +86,7 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
  quality.oninput=()=>schedule(180);
  only.onchange=()=>schedule();
  for(const b of buttons)b.onclick=()=>{prefs.type=b.dataset.type;schedule()};
+ const extension=type=>(only.checked?'-overlay':'')+'.'+suffix[type];
  function schedule(delay=50){
   const token=++revision;
   prepared=null;requested=null;waiting=false;clearTimeout(timer);
@@ -104,7 +106,8 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
   q('#qualityValue').textContent=quality.value+'%';
   quality.setAttribute('aria-valuetext',quality.value+'%');
   download.replaceChildren(KomaIcon('download'),'Download '+types[type]);
-  const name=model.exportName()+(only.checked?'-overlay':'')+'.'+suffix[type];
+  const tail=extension(type);
+  const name=project().filename(tail);
   q('#fileName').textContent=name;q('#pixelSize').textContent=bad?'':px([w,h]);
   q('#fileSize').textContent='';
   const missing=!only.checked&&!!model.needsPhotos?.();
@@ -114,7 +117,7 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
   preview.hidden=bad||missing;
   if(bad||missing)return;
   q('#fileSize').textContent='Preparing…';
-  requested={token,name,w,h,type,only:only.checked,quality:quality.valueAsNumber/100};
+  requested={token,tail,w,h,type,only:only.checked,quality:quality.valueAsNumber/100};
   timer=setTimeout(()=>{waiting=true;encode()},delay)
  }
  async function encode(){
@@ -169,7 +172,7 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
  download.onclick=()=>{
   if(!prepared||prepared.token!==revision)return;
   const job=prepared,a=document.createElement('a'),url=URL.createObjectURL(job.blob);
-  a.href=url;a.download=job.name;
+  a.href=url;a.download=project().filename(job.tail,true);
   try{
    document.body.append(a);a.click()
   }catch{
@@ -180,7 +183,12 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
   try{localStorage.setItem(key,JSON.stringify({...prefs,quality:quality.valueAsNumber,size:res.value}))}catch{}
   close();update();complete({only:job.only,format:types[job.type]})
  };
+ q('#exportName').oninput=e=>{
+  project().rename(e.target.value);
+  q('#fileName').textContent=project().filename(extension(only.checked?'png':prefs.type))
+ };
  function open(transparent){
+  q('#exportName').value=project().name;
   prefs=preferences();only.checked=transparent&&overlay;quality.value=prefs.quality;
   res.replaceChildren();
   for(const [id,label] of Object.entries(sizes)){
@@ -192,3 +200,4 @@ window.KomaExport = function({model,summary,overlay,complete,showPhotos}){
  }
  update();return {open,update}
 };
+

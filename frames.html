@@ -1,7 +1,7 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="transform.js?v=grips1"></script><script src="layers.js?v=grips1"></script><meta name="theme-color" content="#0a0d14">
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="transform.js?v=p1"></script><script src="layers.js?v=p1"></script><meta name="theme-color" content="#0a0d14">
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css?v=grips1"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
-<script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js?v=grips1"></script><script defer src="palette.js"></script><link rel=icon href=logo.png><title>Five Frames · KOMA.</title>
-<script src="typefaces.js"></script>
+<link rel="stylesheet" href="projects.css?v=p1"><script src="projects.js?v=p1"></script><script defer src="ui.js"></script><script defer src="export.js?v=p1"></script><script defer src="alignment.js"></script><script defer src="viewport.js?v=p1"></script><script defer src="studio.js?v=p1"></script><script defer src="palette.js"></script><link rel=icon href=logo.png><title>Five Frames · KOMA.</title>
+<script src="typefaces.js?v=p1"></script>
 <main><canvas width=2400 height=3360 lang=ja></canvas><aside><h1>Five Frames</h1><p>Choose a frame, add a photo, then drag it into place. Your photos stay on this device.</p><nav></nav>
 <input type=file accept="image/*" hidden id=file><section><button id=add>Add photo</button><button id=clearPic>Remove</button></section>
 <label>Zoom<input id=zoom type=range min=1 max=3 step=.01></label>
@@ -51,7 +51,7 @@ else at(i===1?389+dw:463+dw,137,.29,()=>{text(l,0,-53,20,500,188);text(k,0,0,54,
 bubble(r,bx+(i===3?dw:0),by+(i===4?0:dh),br);for(let [sx,sy] of [[[96,80],[365,531]],[[43,55],[298,313]],[[444,43],[66,371]],[[77,202],[409,276]],[[530,309],[64,363]]][i]){sx+=sx>250?dw:0;sy+=sy>190?dh:0;star(sx,sy,13);star(sx+25,sy+25,5)}
 })}Layers.draw(g,jobs,only)}
 document.getElementById("qaInk").oninput=$("#tint").oninput=$("#headline").oninput=$("#typeOn").onchange=()=>draw();
-$('#add').onclick=()=>$('#file').click();$('#file').onchange=async ev=>{let file=ev.target.files[0];if(!file)return;let f=frames[selected],url=URL.createObjectURL(file),im=new Image();im.src=url;try{await im.decode();Object.assign(f,{img:im,u:0,v:0,z:1});select(selected);draw();window.recordEdit?.()}catch{alert('Try a JPG or PNG photo.')}finally{URL.revokeObjectURL(url);ev.target.value=''}};
+$('#add').onclick=()=>$('#file').click();$('#file').onchange=async ev=>{let file=ev.target.files[0];if(!file)return;let f=frames[selected],url=URL.createObjectURL(file),im=new Image();im.src=url;try{await im.decode();KomaFiles.track(im,file);Object.assign(f,{img:im,u:0,v:0,z:1});select(selected);draw();window.recordEdit?.()}catch{alert('Try a JPG or PNG photo.')}finally{URL.revokeObjectURL(url);ev.target.value=''}};
 $('#clearPic').onclick=()=>{frames[selected].img=null;select(selected);draw()};
 function point(ev,f){let rect=c.getBoundingClientRect(),x=(ev.clientX-rect.left)*1200*sx/rect.width-f.x,y=(ev.clientY-rect.top)*1680*sy/rect.height-f.y;return [x*Math.cos(f.a)+y*Math.sin(f.a),y*Math.cos(f.a)-x*Math.sin(f.a)]}
 c.onpointerdown=ev=>{for(let i of [0,1,2,3,4]){let f=frames[i],[x,y]=point(ev,f);if(Math.abs(x)<f.w/2&&Math.abs(y)<f.h/2){select(i);c.setPointerCapture(ev.pointerId);drag=[f,x-f.u,y-f.v];break}}};
