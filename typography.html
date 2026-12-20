@@ -1,0 +1,41 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="layers.js"></script><meta name="theme-color" content="#0a0d14">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
+<script defer src="photos.js"></script><script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js"></script><script defer src="palette.js"></script><title>Typography Layout · KOMA.</title><link rel=icon href=logo.png>
+
+<header class="galleryBar"><a class="navLink" href="./">Home</a><b>KOMA.</b><button id=back hidden>Gallery</button></header>
+<div id=gallery><h1>Typography Layout</h1><small>27 designs for a single photo or a collage</small>
+<nav><button>01 – 09</button><button>10 – 18</button><button>19 – 27</button></nav><div id=tiles></div></div>
+<main id=edit hidden>
+<figure><canvas id=preview lang=ja width=1080 height=1528 aria-label="Typography preview"></canvas></figure>
+<aside><h2 id=title></h2>
+<div class=line><button id=prev>Previous</button><button id=next>Next</button></div>
+<div id=controls>
+<details open><summary>Text</summary><div id=fields></div>
+<label>Typeface<select id=font><option value="">Original layout</option><option value="ThinJP,sans-serif">Gothic</option><option value="BookJP,serif">Mincho</option></select></label></details>
+<label id=layer><input type=checkbox id=collage> Collage background</label>
+<fieldset id=collageTools hidden>
+<small>Add up to 12 photos. Drag to reframe. Hold a photo on the preview for 0.5 seconds, then drag to another box to swap.</small>
+<input id=batch hidden type=file multiple accept="image/*">
+<input id=one hidden type=file accept="image/*">
+<div class=line><button id=more>Add photos</button><button id=mix>Shuffle layout</button></div>
+<label>Arrangement<select id=arrange><option value=mosaic>Mosaic</option><option value=grid>Grid</option><option value=strip>Strips</option></select></label>
+<label>Spacing<input id=space type=range min=0 max=10 step=.5 value=2></label>
+<div id=photoList></div>
+<div id=adjust hidden>
+<div class=line><button id=swap>Replace</button><button id=drop>Remove</button></div>
+<label>Selected photo zoom<input type=range id=crop min=1 max=5 step=.01 value=1></label></div>
+<label>Paper tint<input id=wash type=range min=0 max=100 value=32></label>
+<small id=info role=status></small>
+</fieldset>
+<details id=single><summary>Background photo</summary>
+<input id=file hidden type=file accept="image/*"><div class=line ><button id=add>Add photo</button><button id=remove>Remove</button></div><small>Drag on the preview to reframe your photo.</small>
+<label>Zoom<input id=zoom type=range min=1 max=4 value=1 step=.01></label><label>Paper tint<input id=tintPhoto type=range min=0 max=100 value=0></label><div id=notice role=status></div></details>
+<details><summary>Colors &amp; border</summary>
+<div class=line><label>Text<input id=ink type=color value="#141416"></label><label>Blocks<input id=box type=color value="#545255"></label><label>Reverse text<input id=reverse type=color value="#ffffff"></label><label>Paper<input id=paper type=color value="#ffffff"></label></div>
+<details id=idol></details>
+<label><input type=checkbox id=border checked> Outer border</label></details>
+</div>
+<div class=line><button id=save>Export</button><button id=overlay>Transparent PNG</button></div>
+<small style="margin-top:10px">2160 × 3056 px · Transparent keeps lettering and graphics. Export before leaving this page.</small>
+</aside></main>
+<script src="compositions.js"></script><script src="typefaces.js"></script><script src="typography.js"></script></html>

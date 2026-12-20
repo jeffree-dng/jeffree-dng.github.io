@@ -1,0 +1,27 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><script src="ratio.js"></script><script src="layers.js"></script><meta name="theme-color" content="#0a0d14">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
+<script defer src="photos.js"></script><script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js"></script><script defer src="palette.js"></script><title>Collage · KOMA.</title><link rel=icon href=logo.png>
+<script src="typefaces.js"></script>
+<header><a href="./">← Home</a><strong>KOMA.</strong><button id=save>Export</button></header>
+<main><figure><canvas lang=ja aria-label="Collage preview"></canvas><small id=hint></small></figure>
+<aside><h1></h1><fieldset id=controls>
+<div id=random><div class=row><button id=mix>Shuffle layout</button><button id=undo disabled>Undo shuffle</button></div>
+<label>Photo slots <output id=total></output><input id=count type=range min=5 max=42 value=28></label></div>
+<div class=row><button id=batch>Add photos</button><button id=empty>Clear samples</button></div>
+<input id=files hidden type=file accept="image/*" multiple><div id=note role=status></div>
+<nav><button class=active>Photos</button><button>Text</button><button>Style</button></nav>
+<div class=tab>
+<small id=info></small><div id=tiles></div>
+<label>Zoom<input type=range id=zoom min=1 max=4 step=.01 value=1></label>
+<div class=row><button id=replace>Replace</button><button id=remove>Remove</button><button id=fit>Reset crop</button></div>
+<label>Swap with<select id=swap></select></label>
+<label id=cap>Photo caption<input id=caption></label>
+</div><div class=tab id=words hidden></div>
+<div class=tab hidden>
+<label>Typeface<select id=font><option value="Arial,sans-serif">Gothic</option><option value="Georgia,serif">Mincho</option><option value="monospace">Mono</option></select></label>
+<label>Text size<input id=size type=range min=50 max=150 value=100></label>
+<div class=row><label>Paper<input type=color id=paper value="#ffffff"></label><label>Text<input type=color id=ink></label><label id=boxlabel>Text box<input type=color id=box value="#203658"></label></div>
+<details id="idol"></details>
+<label>Photo spacing<input id=gap type=range min=0 max=22></label>
+</div>
+</fieldset><small id=foot></small></aside></main><script src=mosaic.js></script></html>

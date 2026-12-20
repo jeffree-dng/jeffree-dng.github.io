@@ -1,0 +1,24 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="layers.js"></script><meta name="theme-color" content="#0a0d14">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
+<script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js"></script><script defer src="palette.js"></script><title>Bloom Duo · KOMA.</title><link rel=icon href=logo.png>
+
+
+<main><figure><canvas width=2172 height=3072 lang=ja aria-label="Two idol profiles"></canvas></figure>
+<aside><h1>Bloom Duo</h1><nav><button>Left idol</button><button>Right idol</button></nav>
+<div class=row><button id=photo>Add portrait</button><button id=avatar>Add avatar</button></div>
+<input type=file accept="image/*" hidden style="display:none" id=file><div id=error role=status></div>
+<label>Adjust<select id=target><option>Portrait</option><option>Avatar</option></select></label>
+<div class=row><label>Zoom<input id=zoom type=range min=1 max=5 step=.01></label><button id=reset>Reset crop</button></div>
+<small>Drag either photo or avatar to reframe it.</small>
+<details open><summary>Profile & message</summary>
+<label>Name<input id=name></label><label>Romanized name<input id=roman></label><label>Group<input id=unit></label>
+<div class=row><label style="flex:.3">Badge<input id=badge maxlength=3></label><label>Role<input id=role></label></div>
+<label>Message<textarea rows=7 id=body></textarea></label>
+</details>
+<div class=row><label>Panel<input type=color id=accent></label><label>Lettering<input type=color id=letter></label></div>
+<details id=idol></details>
+<label>Typeface for both profiles<select id=font><option value="Round,sans-serif">Round Gothic</option><option value="serif">Mincho</option></select></label>
+<label>Decoration<select id=flowers><option>Flowers & stitching</option><option>Flowers only</option><option>Minimal</option></select></label>
+<button id=save>Export</button><small>2172 × 3072 px · Export before leaving. Photos stay on your device.</small>
+</aside></main>
+<script src=ratio.js></script><script src=typefaces.js></script><script src=duo.js></script></html>

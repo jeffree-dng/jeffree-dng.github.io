@@ -1,0 +1,45 @@
+.exportDialog{
+ --inset:22px;padding:0;width:min(432px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 32px);
+ border:1px solid #394255;border-radius:20px;background:var(--panel);color:var(--text);box-shadow:0 24px 100px #0009;
+ overflow:hidden
+}
+.exportDialog[open]{display:flex;flex-direction:column}
+.exportDialog::backdrop{background:#040711b8;backdrop-filter:blur(6px)}
+.exportHead,.exportFoot{display:flex;flex:none;align-items:center;padding-inline:var(--inset)}
+.exportHead{justify-content:space-between;min-height:66px}
+.exportHead h2{font-size:1.22rem;font-weight:640;letter-spacing:-.45px}
+.exportHead button{padding:0;min-width:40px;min-height:40px;margin-right:-7px;color:var(--soft);border:none;background:none}
+.exportBody{padding:0 var(--inset) 3px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+.exportBody>:not(:first-child){margin-top:16px}
+.exportFile{display:flex;align-items:center;gap:16px;border:1px solid var(--line);background:var(--page);padding:12px;border-radius:12px}
+.mini{width:88px;height:80px;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);place-items:center;flex:none;overflow:hidden}
+.mini canvas{max-width:100%;max-height:80px;display:block;object-fit:contain;background:repeating-conic-gradient(#283147 0 25%,#3f4a62 0 50%) 0/12px 12px;border-radius:3px}
+.exportFile>div:last-child{min-width:0}
+.exportFile strong{font-size:.9375rem;line-height:1.25;overflow-wrap:anywhere;display:block}
+.exportFile :is(small,output){display:block;font-size:.875rem;line-height:1.4;margin-top:4px;font-variant-numeric:tabular-nums}
+.exportFile output,#qualityValue{color:var(--blue);font-weight:550}
+.exportDialog legend{font-weight:550;color:#dfe6f4;font-size:.875rem;padding:0;margin-bottom:7px}
+#dimensions span{display:grid;place-items:center;flex:none;height:44px;color:var(--soft)}
+#dimensions small{display:block;margin-top:6px}
+#qualityValue{float:right;font-variant-numeric:tabular-nums}
+#compression>div{display:flex;justify-content:space-between}
+#lossless{display:block;margin-top:9px}
+.exportBody .only{border-top:1px solid var(--line);padding-top:12px;min-height:44px;line-height:1.4;flex-wrap:wrap}
+.only small{margin-left:auto;font-weight:400}
+#exportIssue:not([hidden]){color:#ffcb93;font-size:.875rem}
+#fixPhotos{width:100%}
+.exportFoot{padding-block:18px var(--inset)}
+.exportFoot button{width:100%;min-height:48px;font-size:1rem}
+@media(max-width:560px){
+ .exportDialog{--inset:18px;margin:auto auto 0;width:100%;max-height:96dvh;border-radius:20px 20px 0 0;border-bottom:0}
+ .exportFoot{padding-bottom:max(var(--inset),env(safe-area-inset-bottom))}
+ .mini{width:68px;height:66px}
+ .mini canvas{max-height:66px}
+ .exportFile{gap:12px}
+ .exportDialog .only small{margin-left:28px;flex:1 0 80%}
+}
+@media(max-height:550px){
+ .exportHead{min-height:48px}
+ .exportFoot{padding-block:8px}
+ .exportFoot button{min-height:42px}
+}

@@ -1,0 +1,32 @@
+/* A single picker supplies all template, layer and effect colors. */
+.workspace label:has(input[type=color]:not(#customPaint)),
+.workspace :is(.row,section,.line):has(>label>input[type=color]){display:none!important}
+#effects fieldset{padding-top:7px}
+.fxLine{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 10px}
+.fxLine button{font: .875rem monospace;padding:7px 10px}
+.fxLine button:before{content:'';width:19px;height:19px;background:var(--swatch);border:1px solid #ffffff50;border-radius:50%}
+.fxSliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:var(--page);padding:12px;margin:0 0 12px;border-radius:10px}
+.fxSliders label:only-child{grid-column:1/-1}
+.fxSliders output{float:right;color:var(--blue);font-variant-numeric:tabular-nums}
+.fxSliders input{min-height:32px;margin:0}
+#allEffects{width:100%;margin-top:4px}
+#fxResult:not(:empty){font-size:.8125rem;color:var(--blue);margin-top:8px}
+#idol .paletteTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.paletteTabs button{font-size:.8125rem;line-height:1.25;padding:7px 4px;text-wrap:balance}
+#idol .pick{display:flex;gap:9px;margin:13px 0}
+.pick label{flex:1.65}
+.pick label+label{flex:1}
+#idol select{padding-left:9px;padding-right:26px;background-position:right 7px center;font-size:.875rem}
+#idol .customPick{display:grid;grid-template-columns:66px minmax(0,1fr) 68px;align-items:end;gap:9px}
+#hexValue{height:44px;font:1rem monospace}
+#idol output{display:block;min-height:17px;margin:8px 0 12px;color:var(--soft);font:.8125rem/1.35 monospace}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chips button{display:block;border:none;background:none;padding:3px 2px;color:var(--soft);font-size:.75rem;font-weight:500}
+.chips button:before{display:block;content:'';height:30px;margin-bottom:5px;border-radius:6px;background:var(--paint);border:1px solid #fff3}
+.chips button[aria-pressed=true]:before{outline:2px solid white;outline-offset:1px}
+.chips button[aria-pressed=true]{color:var(--text)}
+@media(max-width:355px){
+ #idol .pick{flex-wrap:wrap}
+ .pick label:first-child{flex:1 0 100%}
+ .chips{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

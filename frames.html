@@ -1,0 +1,87 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="layers.js"></script><meta name="theme-color" content="#0a0d14">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
+<script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js"></script><script defer src="palette.js"></script><link rel=icon href=logo.png><title>Five Frames · KOMA.</title>
+<script src="typefaces.js"></script>
+<main><canvas width=2400 height=3360 lang=ja></canvas><aside><h1>Five Frames</h1><p>Choose a frame, add a photo, then drag it into place. Your photos stay on this device.</p><nav></nav>
+<input type=file accept="image/*" hidden id=file><section><button id=add>Add photo</button><button id=clearPic>Remove</button></section>
+<label>Zoom<input id=zoom type=range min=1 max=3 step=.01></label>
+<label>Typeface<select id="font"><option value='Arial,"Noto Sans CJK JP",sans-serif'>Gothic</option><option value="Georgia,serif">Mincho</option></select></label>
+<label>Question lead-in<input id=lead maxlength=20></label><label>Emphasis<input id=keytext maxlength=14></label><label>Ending<input id=endtext maxlength=18></label><label>Answer · up to three lines<textarea id=reply rows=3 maxlength=75></textarea></label>
+<section><label>Q&amp;A<br><input id="qaInk" type=color value="#ffffff"></label><label>Accent<br><input id=tint type=color value="#008765"></label><label style="flex:1">Page heading<input id=headline value="コスプレイヤーに５つの質問" maxlength=35></label></section>
+<details id="idol"></details><label><input type=checkbox checked id=typeOn> Show Q&A and sparkles</label>
+<button id=save>Export</button><button id=overlay>Transparent PNG</button><small>2400 × 3360 px · Export before closing this tab.</small></aside></main>
+<script>
+let g;
+const $=s=>document.querySelector(s),c=$('canvas'),pi=Math.PI;
+let sx=1,sy=1,selected=0,drag;
+g=c.getContext('2d');
+const frames=[
+[334,470,542,778,-4,'今日の','主役','は？','魔法使いの\nミナです！'],
+[850,302,510,394,0,'お気に入りの','衣装','は？','星柄のマント'],
+[850,837,510,666,0,'撮影の','コツ','は？','目線で\n演じること！'],
+[344,1241,490,720,0,'次の','挑戦','は？','衣装を自分で\n作りたい！'],
+[897.5,1388.5,605,425,0,'あなたにとって','コスプレ','とは？','別の自分に\n会える時間。']
+].map(([x,y,w,h,a,l,k,e,r])=>({x,y,w,h,a:a*pi/180,l,k,e,r,z:1,u:0,v:0}));
+const fields={lead:'l',keytext:'k',endtext:'e',reply:'r',zoom:'z'};
+function select(i){selected=i;let f=frames[i];for(let id in fields)$('#'+id).value=f[fields[id]];document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'on':'');$('#add').textContent=f.img?'Replace photo':'Add photo'}
+frames.forEach((f,i)=>{let b=document.createElement('button');b.textContent='0'+(i+1);b.onclick=()=>select(i);$('nav').append(b)});
+for(let id in fields)$('#'+id).oninput=ev=>{frames[selected][fields[id]]=id==='zoom'?+ev.target.value:ev.target.value;draw()};
+function text(t,x,y,s,b=500,w=1200){g.font=b+' '+s+'px '+$('#font').value;g.fillText(t,x,y,w)}
+function at(x,y,a,fn){g.save();g.translate(x,y);g.rotate(a);fn();g.restore()}
+function arc(t,x,y,size,width,b=800){let a=Array.from(t),d=Math.min(size*1.13,width/a.length),r=Math.max(100,d*a.length*.95);a.forEach((ch,i)=>{let z=(i-(a.length-1)/2)*d/r;at(x+r*Math.sin(z),y+r*(1-Math.cos(z)),z,()=>text(ch,0,0,Math.min(size,d*1.2),b))})}
+function vert(t,x,y,s,h,b=500){let d=Math.min(s*1.12,h/t.length);Array.from(t).forEach((ch,j)=>text(ch,x,y+d*(j+.5),Math.min(d,s),b))}
+function star(x,y,s){g.fill(new Path2D('M'+x+' '+(y-s)+'q1 '+s+' '+s+' '+s+'q-'+s+' 1 -'+s+' '+s+'q-1 -'+s+' -'+s+' -'+s+'q'+s+' -1 '+s+' -'+s))}
+function bubble(t,x,y,r){if(!t)return;at(x,y,0,()=>{g.beginPath();g.arc(0,0,r,-.92,2*pi-1.07);g.lineTo(.54*r,-1.03*r);g.strokeStyle=document.getElementById("qaInk").value;g.lineWidth=1.25;g.stroke();let lines=t.split('\n').slice(0,3);lines.forEach((l,i)=>text(l,0,(i-(lines.length-1)/2)*r*.37,r*.23,600,r*1.68))})}
+const paths=['M-41 -59L6 -96V96','M-65 -48C-65 -125 69 -120 65 -49Q65 -15 23 20L-64 95H70','M-64 -74C35 -150 130 -25 0 -5C122 -9 62 149 -70 73','M48 98V-98L-78 37H82','M62 -93H-48L-61 -2C65 -86 126 111 -10 99Q-50 96 -70 70'];
+function placeholder(i,f){let gr=g.createRadialGradient(155,126,0,212,220,f.h*.97);gr.addColorStop(0,'#ffffff55');gr.addColorStop(.52,'#fff0');gr.addColorStop(1,'#001c2390');g.fillStyle=$('#tint').value;g.fillRect(0,0,f.w,f.h);g.fillStyle=gr;g.fillRect(0,0,f.w,f.h);
+let [x,y,s,a]=[[231,367,2.48,-16],[176,188,1.46,13],[334,329,2.08,15],[231,420,2.15,-12],[263,224,1.55,-17]][i];
+at(x+(f.w-f.w/sx)/2,y+(f.h-f.h/sy)/2,a*pi/180,()=>{g.scale(s,s);let p=new Path2D(paths[i]);g.lineCap=g.lineJoin='round';for(let [d,w,col] of [[5,60,'#00252255'],[0,60,'#071721'],[-2,55,'#162732'],[-6,44,'#273344'],[-11,29,'#384153'],[-15,16,'#545d70'],[-17,8,'#838ca0'],[-18,3,'#c3cddd']]){at(d*.55,d,0,()=>{g.lineWidth=w;g.strokeStyle=col;g.stroke(p)})}})}
+function fit(f){let k=Math.max(f.w/f.img.width,f.h/f.img.height)*f.z,w=k*f.img.width,h=k*f.img.height;f.u=Math.max((f.w-w)/2,Math.min((w-f.w)/2,f.u));f.v=Math.max((f.h-h)/2,Math.min((h-f.h)/2,f.v));g.drawImage(f.img,(f.w-w)/2+f.u,(f.h-h)/2+f.v,w,h)}
+function draw(only=false){g.setTransform(g.canvas.width/(1200*sx),0,0,g.canvas.height/(1680*sy),0,0);g.clearRect(0,0,1200*sx,1680*sy);g.textAlign='center';g.textBaseline='middle';let color=$('#tint').value;
+if(!only){g.fillStyle='white';g.fillRect(0,0,1200*sx,1680*sy)}
+const jobs={Photos:()=>{if(only)return;for(let i of [1,2,3,4,0]){const f=frames[i];at(f.x,f.y,f.a,()=>{g.translate(-f.w/2,-f.h/2);g.beginPath();g.rect(0,0,f.w,f.h);g.clip();if(f.img)fit(f);else placeholder(i,f)})}},Heading:()=>{g.fillStyle=color;for(let j=0;j<4;j++)text('〉',95+18*j,34,36);for(let j=0;j<9;j++)text('+',38+19*(j%3),1541+1680*(sy-1)+19*Math.floor(j/3),23);
+text('P O R T R A I T   /   0 1',297,44,15,700);text($('#headline').value,936+1200*(sx-1),49,22,700,351);text('53',81,1640+1680*(sy-1),20,700);text('F I V E   F R A M E S     •     Q & A',969+1200*(sx-1),1640+1680*(sy-1),14,700);
+}};for(let i of [1,2,3,4,0]){let f=frames[i],{x,y,a,w,h,l,k,e,r}=f;jobs['Q&A '+(i+1)]=()=>at(x,y,a,()=>{g.translate(-w/2,-h/2);
+if(!$('#typeOn').checked)return;
+let dw=w-w/sx,dh=h-h/sy;g.shadowColor='#00302199';g.shadowBlur=9*g.canvas.width/c.width;g.fillStyle=document.getElementById("qaInk").value;let q='Question 0'+(i+1);
+let [qx,qy,bx,by,br]=[[432,34,94,659,87],[413,39,77,309,63],[120,38,132,539,83],[85,38,383,587,89],[442,41,80,119,70]][i];arc(q,qx+(qx>250?dw:0),qy,14,140);
+if(i===0||i===2){let X=i?103:467+dw;vert(l,X,73,24,133);let Y=80+Math.min(133,l.length*26.88);vert(k,X,Y,68,203,700);vert(e,X,Y+Math.min(k.length*76.16,203)+8,24,138)}
+else if(i===3){arc(l+k+e,249+dw/2,73,44,402)}
+else at(i===1?389+dw:463+dw,137,.29,()=>{text(l,0,-53,20,500,188);text(k,0,0,54,700,i===1?178:226);text(e,32,54,22,500,151)});
+bubble(r,bx+(i===3?dw:0),by+(i===4?0:dh),br);for(let [sx,sy] of [[[96,80],[365,531]],[[43,55],[298,313]],[[444,43],[66,371]],[[77,202],[409,276]],[[530,309],[64,363]]][i]){sx+=sx>250?dw:0;sy+=sy>190?dh:0;star(sx,sy,13);star(sx+25,sy+25,5)}
+})}Layers.draw(g,jobs,only)}
+document.getElementById("qaInk").oninput=$("#tint").oninput=$("#headline").oninput=$("#typeOn").onchange=()=>draw();
+$('#add').onclick=()=>$('#file').click();$('#file').onchange=async ev=>{let file=ev.target.files[0];if(!file)return;let f=frames[selected],url=URL.createObjectURL(file),im=new Image();im.src=url;try{await im.decode();Object.assign(f,{img:im,u:0,v:0,z:1});select(selected);draw();window.recordEdit?.()}catch{alert('Try a JPG or PNG photo.')}finally{URL.revokeObjectURL(url);ev.target.value=''}};
+$('#clearPic').onclick=()=>{frames[selected].img=null;select(selected);draw()};
+function point(ev,f){let rect=c.getBoundingClientRect(),x=(ev.clientX-rect.left)*1200*sx/rect.width-f.x,y=(ev.clientY-rect.top)*1680*sy/rect.height-f.y;return [x*Math.cos(f.a)+y*Math.sin(f.a),y*Math.cos(f.a)-x*Math.sin(f.a)]}
+c.onpointerdown=ev=>{for(let i of [0,1,2,3,4]){let f=frames[i],[x,y]=point(ev,f);if(Math.abs(x)<f.w/2&&Math.abs(y)<f.h/2){select(i);c.setPointerCapture(ev.pointerId);drag=[f,x-f.u,y-f.v];break}}};
+c.onpointermove=ev=>{if(drag&&drag[0].img){let [f,u,v]=drag,[x,y]=point(ev,f);f.u=x-u;f.v=y-v;draw()}};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+select(0);draw();
+const baseFrames=frames.map(f=>({...f}));
+aspectPicker(c,2400,3360,(w,h)=>{
+ c.width=w;c.height=h;let scale=Math.min(w/1200,h/1680);
+ sx=w/1200/scale;sy=h/1680/scale;
+ frames.forEach((f,i)=>{let b=baseFrames[i];Object.assign(f,{x:b.x*sx,y:b.y*sy,w:b.w*sx,h:b.h*sy,a:b.a/Math.max(sx,sy)})});draw()
+});
+window.KomaModel={
+ exportName:()=>'KOMA-Five-Frames',dimensions:()=>[c.width,c.height],
+ render(out,only){
+  const live=g;
+  try{g=out.getContext('2d');draw(only)}finally{g=live}
+ },
+ swap:{
+  enabled:()=>true,size:()=>[1200*sx,1680*sy],filled:i=>!!frames[i].img,
+  hit:e=>frames.findIndex(f=>{const [x,y]=point(e,f);return Math.abs(x)<f.w/2&&Math.abs(y)<f.h/2}),
+  path:i=>{const f=frames[i],p=new Path2D(),out=new Path2D();p.rect(-f.w/2,-f.h/2,f.w,f.h);
+   out.addPath(p,new DOMMatrix().translate(f.x,f.y).rotate(f.a*180/pi));return out},
+  stop:()=>drag=null,
+  swap:(from,to)=>{const a=frames[from],b=frames[to];for(const k of ['img','u','v','z'])[a[k],b[k]]=[b[k],a[k]];
+   select(to);draw()}
+ },
+ repaint:()=>draw(),targets:()=>[['#lead,#keytext,#endtext,#reply','Q&A '+(selected+1)],['#headline','Heading']],
+ controls:'headline qaInk tint typeOn',read:()=>frames,context:()=>selected,
+ restore(list,i){frames.splice(0,frames.length,...list);select(i);draw()}
+};
+KomaFonts(()=>draw());
+</script>

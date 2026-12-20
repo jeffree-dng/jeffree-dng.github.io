@@ -1,0 +1,120 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><script src="layers.js"></script><meta name="theme-color" content="#0a0d14">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
+<script defer src="ui.js"></script><script defer src="export.js"></script><script defer src="alignment.js"></script><script defer src="studio.js"></script><script defer src="palette.js"></script><link rel=icon href=logo.png><title>Portrait · KOMA.</title>
+<script src="typefaces.js"></script>
+
+<main><figure><canvas lang=ja width=2172 height=3072 aria-label="Portrait preview"></canvas></figure>
+<aside><h1>Portrait</h1>
+<input type=file hidden accept="image/*" id=file><div class=row><button id=photo>Add portrait</button><button id=sample>Restore sample</button></div>
+<small id=photoNote>Drag your portrait to reframe it. Photos stay on your device.</small><div id=msg role=status></div>
+<label>Zoom<input type=range min=.2 max=4 step=.01 id=zoom value=1></label>
+<section id="iki">
+<div class="ikiHead"><strong>Ikizuraibu</strong><small id="ikiTitle"></small><button id="original">Reset layout</button></div>
+<div id="ikiCards"></div>
+<input hidden id="backdrop" type=color value="#7ccbdf">
+<div class="ikiHead"><small>Background colors in Style</small><button id="clearPortrait">Clear photo</button></div></section>
+<hr><nav></nav><div id=work></div>
+<details><summary>Position, size &amp; color</summary><div id=style></div><button id=reset>Reset group style</button></details>
+<hr><div class=row><label>Typeface<select id=font><option value="sans-serif">Gothic</option><option value="serif">Mincho</option></select></label><label>All text<input type=color value="#ffffff" id=color></label></div>
+<details id="idol"></details>
+<label><input type=checkbox checked id=decor> Show lines and decorative marks</label>
+<div class=row id=download><button id=save>Export</button><button id=type>Transparent PNG</button></div>
+<small>2172 × 3072 px · Text only saves a transparent PNG. Download before closing or refreshing the page.</small></aside></main>
+<script src="ikizuraibu.js"></script>
+<script>
+let g;
+const $=s=>document.querySelector(s),c=$('canvas'),base=1086;let W=1086,H=1536;
+g=c.getContext('2d');
+const defs=[
+['Name',['Display name',originalCover.castJP],['Romanized name',originalCover.castRoman]],
+['Quote',['Opening line','いつだって挑戦は'],['Vertical line','小さな勇気から始まる！']],
+['Story',['Introduction · one column per line, right to left','奥村さんが演じる\nゆくりは、繊細で詩的な感性の持ち主。\n彼女を演じることで見えてきたこと、感じたことがあるそう。\nそんな奥村さんの挑戦と、ゆくりとの距離のなかで\n育まれた想いをお届けします。',7]],
+['Badge',['Series / issue','５カ月連載 第４回'],['Headline','キャスト撮り下ろしグラビア'],['Subtitle','＆インタビュー']],
+['Role',['Character name',originalCover.jp],['Romanized name',originalCover.roman]],
+['Profile',['Heading','PROFILE'],['Bio / credits','好きなものは音楽と写真。休日はカメラを持って街を歩く。いつか自分だけの写真集を作るのが夢。',4]]];
+let groups=defs.map(([title,...fields])=>({title,fields,values:fields.map(a=>a[1]),x:0,y:0,size:100,color:'#ffffff'})),idx=0,img=new Image(),u=0,v=0,z=1,drag=null;
+const sample=img;sample.onload=()=>draw();sample.src='portrait.png';
+function control(root,title,el,cb){let l=document.createElement('label');l.textContent=title;l.append(el);root.append(l);el.oninput=()=>{cb(el.value);draw()}}
+function show(i){idx=i;let m=groups[i];$('#style').closest('details').querySelector('summary').textContent=m.title+' size';document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',i===j));$('#work').replaceChildren();$('#style').replaceChildren();
+m.fields.forEach(([title,_,rows],j)=>{let el=document.createElement(rows?'textarea':'input');if(rows)el.rows=rows;el.value=m.values[j];control($('#work'),title,el,t=>{m.values[j]=t;(m.edited??=[])[j]=true})});
+for(let [label,k,min,max] of [['Size (%)','size',25,200],['Color','color']]){let el=document.createElement('input');el.type=min?'range':'color';if(min){el.min=min;el.max=max}el.value=m[k];control($('#style'),label,el,t=>m[k]=min?+t:t)}}
+groups.forEach((m,i)=>{let b=document.createElement('button');b.textContent=m.title;b.onclick=()=>show(i);$('nav').append(b)});show(0);
+$('#reset').onclick=()=>{Object.assign(groups[idx],{x:0,y:0,size:100,color:$('#color').value});show(idx);draw()};
+$('#color').oninput=e=>{groups.forEach(m=>{if(!Layers.locked(m.title))m.color=e.target.value});show(idx);draw()};
+$('#font').onchange=$('#decor').onchange=()=>draw();
+function at(x,y,a,fn){g.save();g.translate(x,y);g.rotate(a);fn();g.restore()}
+function group(i,x,y,fn){let m=groups[i];if(!m.values.some(t=>t.trim()))return;let k=Math.min(W/base,H/1536),dx=W-base*k,dy=H-1536*k;
+at((x+m.x)*k+((i===1||([0,4].includes(i)&&layout().right)||(i===5&&!layout().right))?dx:0),(y+m.y)*k+([0,4,5].includes(i)?dy:0),0,()=>{g.scale(k*m.size/100,k*m.size/100);g.translate(-x,-y);g.fillStyle=g.strokeStyle=m.color;fn(...m.values.map(t=>t.trim()))})}
+function font(s,b){g.font=b+' '+s+'px '+($('#font').value.startsWith('Koma')?$('#font').value:$('#font').value==='serif'?'"Noto Serif CJK JP","Yu Mincho",serif':'Arial,"Noto Sans CJK JP","Yu Gothic",sans-serif')}
+function line(t,x,y,size,width,b=500,tracking=0){if(!t)return;font(size,b);let a=Array.from(t),w=a.reduce((n,ch)=>n+g.measureText(ch).width,0)+tracking*(a.length-1);at(x,y,0,()=>{let k=Math.min(1,width/w);g.scale(k,k);let left=-w/2;for(let ch of a){let cw=g.measureText(ch).width;g.fillText(ch,left+cw/2,0);left+=cw+tracking}})}
+function vertical(t,x,y,s,h,step,b=500,rotate=false){if(!t)return;let a=Array.from(t),d=Math.min(step,h/a.length),size=Math.min(s,d*1.04);font(size,b);a.forEach((ch,i)=>{let p='、。'.includes(ch);at(x+(p?size*.48:0),y+d*(i+.5)-(p?size*.48:0),rotate||'ー「」（）…'.includes(ch)?Math.PI/2:0,()=>g.fillText(ch,0,0,size))})}
+function rule(path){if($('#decor').checked){g.lineWidth=1.4;g.stroke(new Path2D(path))}}
+function dots(x,y,vertical,n,d,s){if(!$('#decor').checked)return;g.save();for(let i=0;i<n;i++){g.globalAlpha=(i+1)/n;g.fillRect(x+(vertical?0:i*d),y+(vertical?i*d:0),s,s)}g.restore()}
+function draw(only=false){g.setTransform(g.canvas.width/W,0,0,g.canvas.height/H,0,0);g.clearRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';
+const p=layout(),right=p.right,band=p.band;
+const jobs={Photos:()=>{if(only)return;
+g.fillStyle=$('#backdrop').value;g.fillRect(0,0,W,H);
+if(img.naturalWidth){
+ let k=Math.max(W/img.width,H/img.height)*z,w=k*img.width,h=k*img.height;
+ const bound=(n,total,part)=>{let limit=z<1?(total+part)/2-20:Math.max(0,(part-total)/2);return Math.max(-limit,Math.min(limit,n))};
+ u=bound(u,W,w);v=bound(v,H,h);g.drawImage(img,(W-w)/2+u,(H-h)/2+v,w,h)
+}
+}};g.save();g.shadowColor='#00323f38';g.shadowBlur=5*g.canvas.width/c.width;
+const nameX=right?916:163,foot=preset===1?1351:1446;
+jobs[groups[0].title]=()=>group(0,nameX,(band+foot)/2,(t,r)=>{
+ dots(right?861:211,band,false,6,right?21:-21,10);
+ const top=band+24,h=foot-top;
+ vertical(t,nameX,top,116,h,h/Math.max(1,Array.from(t).length),400);
+ const end=foot-5,len=Math.min(h,Array.from(r).length*28);
+ vertical(r,right?838:241,end-len,17,len,28,700,true)
+});
+jobs[groups[1].title]=()=>group(1,790,127,(t,r)=>{
+ const x=p.qx,w=980-x;
+ line(t,(x+980)/2,119,26,w,600,Math.max(0,(w-26*Array.from(t).length)/Math.max(1,Array.from(t).length-1)));
+ vertical(r,966,135,27,p.qy-108,(p.qy-108)/Math.max(1,Array.from(r).length),600);
+ if(t)rule('M'+x+' 142h'+(926-x)*.19+'m6 0H'+(x+(926-x)*.47)+'m12 0H910 M914 142H926');
+ if(r){g.setLineDash([66,9,108,5,134,15]);rule('M990 106V'+p.qy);g.setLineDash([])}
+});
+jobs[groups[2].title]=()=>group(2,p.sx-80,p.sy,t=>{
+ const arr=t.split('\n'),step=Math.min(40,(p.sx-90)/Math.max(1,arr.length-1));
+ arr.forEach((v,i)=>vertical(v,p.sx-i*step,p.sy,Math.min(19,step*.9),right?1040:band-p.sy-26,21,600))
+});
+jobs[groups[3].title]=()=>group(3,238,79,(t,r,q)=>{rule('M107 -2V135Q238 181 370 135V-2 M136 73H229L239 82 M240 73H342');if($('#decor').checked)for(let i=0;i<10;i++)at(137+i*21,26,0,()=>g.fill(new Path2D('M5 0H17L11 9H-1Z')));line(t,239,60,16,213,700,6);line(r,239,101,16,243,600,3);line(q,239,127,16,224,600,4)});
+const credit=right?710:preset===1?228:387;
+jobs[groups[4].title]=()=>group(4,credit,1400,(t,r)=>{
+ dots(right?814:preset===1?107:265,1376,true,4,15,8);
+ const write=(str,y,size,tracking,weight)=>{
+ font(size,weight);let width=Math.min(198,Array.from(str).reduce((n,ch)=>n+g.measureText(ch).width,0)+Math.max(0,str.length-1)*tracking);
+ line(str,right?801-width/2:(preset===1?130:288)+width/2,y,size,198,weight,tracking)
+ };
+ write(t,1414,32,10,400);write(r,1382,12,3,700)
+});
+jobs[groups[5].title]=()=>group(5,right?180:890,1390,(t,r)=>{
+ const width=[3,5,6,7,8].includes(preset)?233:149,x=right?106:980-width;
+ let rows=[];font(10,500);
+ for(let part of r.split('\n')){let a='';for(let ch of part){if(g.measureText(a+ch).width>width){rows.push(a);a=''}a+=ch}rows.push(a)}
+ let d=Math.min(13,160/rows.length),y=1434-d*rows.length;
+ g.textAlign=right?'left':'right';font(12,800);g.fillText(t,right?106:980,y-17,width);
+ g.textAlign='left';font(Math.min(10,d*.9),500);rows.forEach((s,i)=>g.fillText(s,x,y+i*d,width))
+});Layers.draw(g,jobs,only);g.restore()}
+function setPhoto(p){img=p;u=v=0;z=1;$('#zoom').value=1;$('#msg').textContent='';updateCards();draw()}
+$('#sample').onclick=()=>setPhoto(sample);$('#photo').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{let f=e.target.files[0];if(!f)return;let url=URL.createObjectURL(f),p=new Image();p.src=url;try{await p.decode();setPhoto(p);window.recordEdit?.()}catch{$('#msg').textContent='Try a JPG or PNG file.'}finally{URL.revokeObjectURL(url);e.target.value=''}};
+$('#zoom').oninput=e=>{let next=+e.target.value;u*=next/z;v*=next/z;z=next;draw()};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,u,v]};
+c.onpointermove=e=>{if(drag){let k=W/c.getBoundingClientRect().width;u=drag[2]+(e.clientX-drag[0])*k;v=drag[3]+(e.clientY-drag[1])*k;draw()}};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+draw();
+aspectPicker(c,2172,3072,(w,h)=>{let k=Math.max(w/img.width,h/img.height)/Math.max(W/img.width,H/img.height)/2||1;u*=k;v*=k;c.width=w;c.height=h;W=w/2;H=h/2;draw()});
+window.KomaModel={
+ exportName:()=>'KOMA-Portrait',dimensions:()=>[c.width,c.height],ready:()=>img===sample&&!sample.complete?sample.decode():null,
+ render(out,only){
+  const live=g;
+  try{g=out.getContext('2d');draw(only)}finally{g=live}
+ },
+ repaint:()=>draw(),targets:()=>[['#work input,#work textarea,#style input,#reset',groups[idx].title]],
+ controls:'color decor backdrop',read:()=>({groups,img,u,v,z,preset}),context:()=>idx,
+ restore(s,i){({groups,img,u,v,z,preset}=s);updateCards();$('#zoom').value=z;show(i);draw()}
+};
+buildCards();KomaFonts(()=>draw());
+</script></html>
