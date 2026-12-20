@@ -1,0 +1,21 @@
+.toolstrip{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tool[aria-controls=pane4]{order:-1}
+.stage canvas.transparent{background:repeating-conic-gradient(#e1e4eb 0 25%,#fff 0 50%) 0/20px 20px}
+#pane4 .line:first-child button{gap:8px}
+#canvasOptions{display:flex;flex-direction:column;gap:8px}
+#canvasOptions button{justify-content:space-between;padding:10px 14px}
+#canvasOptions span{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--soft)}
+#canvasOptions i{display:block;height:18px;width:18px;border-radius:5px;border:1px solid #8590a1}
+#pane4:has(.layerRow) #canvasOptions{display:none}
+#backgroundOptions{border-top:1px solid var(--line);padding-top:8px}
+#pane2:has(#effects[hidden]) #idol{margin-top:0}
+#pane2{display:flex;flex-direction:column}
+#pane2 #effects{order:1;margin-top:16px}
+#pane2 .fontImport{margin-bottom:8px}
+#stack:empty{display:none}
+#pane4 #layerTip{display:block}
+@media(max-width:450px){.topbar h1{font-size:.84rem;margin-left:0}}
+@media(max-width:450px){.topbar h1 span{display:none}}
+@media(max-width:350px){.topbar #save{padding:0 6px}.topbar{gap:0;padding:0 3px}.topbar h1{font-size:.75rem}}
+#pane2>label{margin-top:0}
+#pane4 #layerWords{min-height:60px}

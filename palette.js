@@ -5,7 +5,7 @@ const colors=[
 ['Tsubame','a194f4','8371ee'],['Kanae','48ac93','018c6c'],['Kunio','f6b648','f5ab31'],['Asari','a7e5c9','8bdcb8'],['Yuu','a6baff','a5bcff'],['Producer','ffffff','ffffff'],['Academy','ff952c','ff952c']];
 const ikiColors=[["Midori", "4bab80"], ["Shion", "b3b5bb"], ["Aurora", "e16996"], ["Akira", "74c094"], ["Miracle", "e99cb4"], ["Noriko", "a79fcc"], ["Hanabi", "ca4151"], ["Mai", "5aace1"], ["Polka", "e2c974"], ["Yukuri", "7ccbdf"]];
 const root=document.querySelector('#idol'),q=s=>root.querySelector(s);
-const choices=document.querySelector("#accent")?[["Panel","#accent"],["Lettering","#letter"]]:document.querySelector("#reverse")?[["Text","#ink"],["Blocks","#box"],["Reverse text","#reverse"],["Paper","#paper"]]:document.querySelector('#paper')?[['Paper','#paper'],['Text','#ink'],...document.querySelector('#boxlabel').hidden?[]:[['Text box','#box']]]:document.querySelector('#tint')?[['Accent','#tint'],['Q&A text','#qaInk']]:[['Selected text group','#style input[type=color]'],['All text','#color']];
+const choices=window.KomaModel?.blank?[]:document.querySelector("#accent")?[["Panel","#accent"],["Lettering","#letter"]]:document.querySelector("#reverse")?[["Text","#ink"],["Blocks","#box"],["Reverse text","#reverse"],["Paper","#paper"]]:document.querySelector('#paper')?[['Paper','#paper'],['Text','#ink'],...document.querySelector('#boxlabel').hidden?[]:[['Text box','#box']]]:document.querySelector('#tint')?[['Accent','#tint'],['Q&A text','#qaInk']]:[['Selected text group','#style input[type=color]'],['All text','#color']];
 if(document.querySelector('#backdrop'))choices.push(['Background','#backdrop']);
 root.innerHTML=`<summary>Color palettes</summary>
 <div class="paletteTabs"><button type="button">Hatsuboshi Palette</button><button type="button">Ikizuraibu Palette</button></div>
@@ -30,7 +30,9 @@ ${section('stroke','Stroke',[['width','Width',1,20]])}<button type="button" id="
 const layerSelect=panel.querySelector('select');
 layerSelect.onchange=()=>Layers.choose(layerSelect.value);
 function syncEffects(){
- const l=Layers.selected(),unavailable=l.name==='Photos';
+ const l=Layers.selected(),unavailable=!l||l.name==='Photos';
+ panel.hidden=!l;
+ if(!l)return;
  layerSelect.replaceChildren();
  for(const item of Layers.read().slice().reverse()){
   if(item.name==='Photos'&&!unavailable)continue;
@@ -58,7 +60,7 @@ function syncEffects(){
  }
 }
 panel.querySelector('#allEffects').onclick=()=>{
- const source=Layers.selected();
+ const source=Layers.selected();if(!source)return;
  if(source.locked||source.photo||source.name==='Photos')return;
  const text=Layers.read().filter(l=>l.name!=='Photos'&&!l.photo);
  const unlocked=text.filter(l=>!l.locked),skipped=text.length-unlocked.length;
@@ -69,7 +71,7 @@ panel.querySelector('#allEffects').onclick=()=>{
 };
 window.syncEffects=syncEffects;
 function updateFX(data){
- const l=Layers.selected();if(l.locked||l.name==='Photos')return;
+ const l=Layers.selected();if(!l||l.locked||l.name==='Photos')return;
  l.fx={...l.fx,...data};window.KomaModel.repaint();syncEffects()
 }
 panel.addEventListener('input',e=>{
@@ -85,7 +87,7 @@ function status(force=false){
  extra.disabled=extra.hidden=!layer?.custom||!!layer.photo;
  if(force===true&&!extra.hidden)to.value='extra';
  if(extra.hidden&&to.value==='extra')to.selectedIndex=0;
- target.disabled=edge.disabled=layer.name==='Photos';
+ target.disabled=edge.disabled=!layer||layer.name==='Photos';
  if(target.disabled&&effectKey())to.selectedIndex=0;
  const added=to.value==='extra'||effectKey(),input=added?null:document.querySelector(to.value);
  if(!added&&!input)return;
@@ -143,3 +145,4 @@ tone.onchange=render;to.onchange=()=>{hex.dataset.last='';status()};root.ontoggl
 document.addEventListener('input',e=>{if(e.target.type==='color')status()});
 root.open=true;render()
 })();
+

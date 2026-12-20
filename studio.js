@@ -2,6 +2,7 @@
 const nodes=new Map([...document.querySelectorAll("[id]")].map(e=>["#"+e.id,e]));
 const q=s=>document.querySelector(s)||nodes.get(s),el=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;if(txt)e.textContent=txt;return e};
 const main=q('main'),aside=q('aside'),canvas=q('main canvas'),type=q('#gallery'),duo=q('#avatar'),frames=q('#qaInk'),mosaic=q('#words');
+const blank=!!window.KomaModel?.blank;
 const top=el('div','topbar'),stage=el('div','stage'),tools=el('div','toolstrip'),body=el('div','toolbody'),save=q('#save'),size=q('#aspect').closest('label'),note=[...aside.querySelectorAll('small')].find(e=>e.textContent.includes(' × '));
 const icon=window.KomaIcon;
 const home=el('a','exit navLink');home.href='./';home.setAttribute('aria-label','Home');home.title='Home';
@@ -23,7 +24,7 @@ const panes=['Photos','Text','Style','Size','Layers'].map((name,i)=>{
 });
 tools.setAttribute('role','group');tools.setAttribute('aria-label','Editor tools');
 const [photos,text,style,format]=panes;
-main.dataset.view=type?'type':duo?'duo':frames?'frames':mosaic?'collage':'portrait';
+main.dataset.view=blank?'blank':type?'type':duo?'duo':frames?'frames':mosaic?'collage':'portrait';
 function switchTool(i){
  panes.forEach((p,n)=>{p.hidden=i!==n;tools.children[n].setAttribute('aria-pressed',i===n)});
  body.scrollTop=0
@@ -45,7 +46,11 @@ format.append(size,note,outputSettings);
 const overlay=q('#overlay,#type');
 if(overlay){overlay.replaceChildren(icon('layers'),'Text & graphics only');overlay.setAttribute('aria-haspopup','dialog');format.append(overlay)}
 if(overlay)hint(format,'Export a transparent PNG without photos.');
-if(type){
+if(blank){
+ tools.children[0].hidden=tools.children[1].hidden=true;
+ style.append(font,q('.fontSample'),q('#backgroundOptions'));
+ note.textContent='Changing the ratio keeps your layers. Check their positions before exporting.';
+}else if(type){
  const single=q('#single'),fields=q('#fields');
  group.append(q('#prev').parentElement);
  photos.append(q('#layer'),single,q('#collageTools'));single.open=true;
@@ -102,13 +107,13 @@ if(type){
 // Put common controls in the same place across template families.
 const sample=style.querySelector('.fontSample');
 style.prepend(font,...(sample?[sample,q('.fontImport')]:[]),q('#idol'));
-const zoom=q('#zoom').parentElement;
+const zoom=q('#zoom')?.parentElement;
 if(frames)q('#add').parentElement.className='row';
 if(duo)q('#target').parentElement.before(q('#error'));
-if(!frames&&!duo&&!mosaic&&!type)zoom.after(q('#photoNote'));
+if(!blank&&!frames&&!duo&&!mosaic&&!type)zoom.after(q('#photoNote'));
 if(type)zoom.after(q('#single small'));
 aside.replaceChildren(tools,group,body);main.replaceChildren(top,stage,aside);
-switchTool(type?1:0);
+switchTool(blank?4:type?1:0);
 function enlarge(){
  const large=main.classList.toggle('large');expand.replaceChildren(icon(large?'shrink':'expand'));
  expand.title=large?'Close enlarged preview':'Enlarge preview';expand.setAttribute('aria-label',expand.title);
@@ -265,7 +270,7 @@ function enableSwap(canvas,adapter){
  document.addEventListener('pointerdown',()=>{if(press){adapter.stop();clear()}},true)
 }
 if(model.swap)enableSwap(canvas,model.swap);
-window.recordEdit=()=>record();
+window.recordEdit=()=>{if(blank)edited();record()};
 document.addEventListener('pointerdown',()=>session++,true);
 document.addEventListener('focusout',()=>typing=null);
 for(const name of ['click','input','change'])document.addEventListener(name,e=>{
@@ -319,3 +324,4 @@ if(window.visualViewport){
  if(window===window.top){visualViewport.addEventListener('resize',resize);resize()}
 }
 })();
+

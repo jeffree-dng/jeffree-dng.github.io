@@ -66,15 +66,26 @@ window.Layers=(()=>{
  }
  function refresh(){model.repaint();window.recordEdit?.()}
  function sync(){
-  const l=selected();if(!l)return;
+  const l=selected();
   $('stack').replaceChildren();
+  if(model.blank){
+   $('raise').parentElement.hidden=!l;
+   $('layerColor').hidden=!!l?.photo;
+   model.selection(l);
+   if(!l){
+    $('editEffects').hidden=$('extraProps').hidden=$('delLayer').hidden=true;
+    $('layerTip').textContent='Add text or an image, then drag it into place.';
+    window.syncEffects?.();window.syncPalette?.();return
+   }
+  }
+  if(!l)return;
   for(const s of [...list].reverse()){
    let row=document.createElement('div');row.className='layerRow';
    for(let [label,action,tip] of [
     [s.text?.trim()||s.name,()=>choose(s.name),'Select '+s.name],
     [s.hidden?'Show':'Hide',()=>{s.hidden=!s.hidden;update()},'Toggle visibility'],
     [s.locked?'Unlock':'Lock',()=>{s.locked=!s.locked;
-      if(s.custom&&!s.photo)s.fixedFont=s.locked?($('font').value||'ThinJP,sans-serif'):null;
+      if(!model.blank&&s.custom&&!s.photo)s.fixedFont=s.locked?($('font').value||'ThinJP,sans-serif'):null;
       update()},'Toggle lock']
    ]){
     const b=document.createElement('button');b.textContent=label;b.title=tip;
@@ -100,9 +111,10 @@ window.Layers=(()=>{
   $('delLayer').hidden=$('extraProps').hidden=!l.custom;
   $('delLayer').disabled=$('extraProps').disabled=l.locked;
   $('layerWords').parentElement.hidden=!!l.photo;
-  $('layerWords').value=l.text||'';$('layerSize').value=l.size||8;$('layerSize').max=l.photo?160:50;
+  $('layerWords').value=l.text||'';$('layerSize').max=l.photo?160:50;$('layerSize').value=l.size||8;
   $('layerOpacity').value=l.opacity??100;
   $('layerTip').textContent=l.locked?'Locked. Unlock this layer to change it.':l.name==='Photos'?'Use Photos to reframe your images.':'Drag on the preview to move the selected layer. Top layers appear in front.';
+  if(model.blank&&!l.locked)$('layerTip').textContent='Drag a layer on the canvas to move it.';
   protect();window.syncEffects?.();window.syncPalette?.()
  }
  function choose(name){active=name;sync()}
@@ -114,6 +126,7 @@ window.Layers=(()=>{
    const [r,g,b,a]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
    if(a<100||.299*r+.587*g+.114*b>150)color='#1d1d22'
   }
+  if(model.blank&&!props.photo)props.fixedFont=$('font').value;
   list.push({...layer(name),custom:true,color,size:8,opacity:100,...props});
   active=name;update()
  }
@@ -135,7 +148,7 @@ window.Layers=(()=>{
  }
  function init(canvas,container,api,alignment,edited){
   c=canvas;pane=container;model=api;model.repaint();
-  active=list.find(l=>l.name!=='Photos')?.name||list[0].name;
+  active=list.find(l=>l.name!=='Photos')?.name||list[0]?.name;
   pane.innerHTML='<div class="line"><button id="addText">Add text</button><button id="addImage">Add image</button></div><input hidden id="layerFile" type="file" accept="image/*"><small id="layerTip" role="status"></small><div id="stack"></div><div class="line"><button id="raise">Move up</button><button id="lower">Move down</button><button id="origin">Reset position</button></div><fieldset id="extraProps"><label>Text<textarea id="layerWords" rows="2"></textarea></label><label>Size (%)<input id="layerSize" type="range" min="1" max="160"></label><label>Opacity<input type="range" id="layerOpacity" min="5" max="100"></label><button id="layerColor">Choose text color</button></fieldset><button id="delLayer">Delete layer</button>';
   $('addText').onclick=()=>{add({text:'New text'});$('layerWords').select()};
   $('addImage').onclick=()=>$('layerFile').click();
@@ -144,7 +157,7 @@ window.Layers=(()=>{
    let url=URL.createObjectURL(file),img=new Image();img.src=url;
    try{await img.decode();add({photo:img,size:50})}catch{$('layerTip').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url)}
   };
-  $('delLayer').onclick=()=>{list.splice(list.indexOf(selected()),1);active=list.at(-1).name;update()};
+  $('delLayer').onclick=()=>{list.splice(list.indexOf(selected()),1);active=list.at(-1)?.name;update()};
   for(const [id,d] of [['raise',1],['lower',-1]])$(id).onclick=()=>{
    let i=list.indexOf(selected());[list[i],list[i+d]]=[list[i+d],list[i]];update()
   };
@@ -164,7 +177,7 @@ window.Layers=(()=>{
    if(!e.isPrimary||e.button!==0)return;
    const [x,y]=coords(e,c.getBoundingClientRect()),pad=7/c.clientWidth;
    const hit=hits.slice().reverse().find(a=>x>=a.x-pad&&x<=a.r+pad&&y>=a.y-pad&&y<=a.b+pad);
-   const l=!pane.hidden?selected():hit?.l;
+   const l=model.blank?hit?.l:!pane.hidden?selected():hit?.l;
    if(!l||l.name==='Photos'){
     if(find('Photos')?.locked||find('Photos')?.hidden)e.stopImmediatePropagation();
     return
@@ -200,5 +213,6 @@ window.Layers=(()=>{
   c.addEventListener('pointerdown',()=>protect());
   sync()
  }
- return {paintEffect,draw,init,selected,choose,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,restore:s=>{list=s;if(!selected())active=list.at(-1).name;sync();model.repaint()}}
+ return {paintEffect,draw,init,selected,choose,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,restore:s=>{list=s;if(!selected())active=list.at(-1)?.name;sync();model.repaint()}}
 })();
+

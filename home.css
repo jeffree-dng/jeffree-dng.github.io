@@ -64,3 +64,10 @@ i svg.icon{width:17px;height:17px}
 }
 @media(max-width:390px){.filters svg.icon{display:none}.filters button{padding-inline:6px}section a{gap:3.5%}}
 @media(max-width:340px){section a{padding-right:7px}section i{display:none}}
+
+.startBlank{margin-left:14px;display:inline-flex;align-items:center;gap:7px;background:var(--blue);color:var(--blue-ink);font-size:.875rem;font-weight:670;min-height:44px;padding:0 16px;border-radius:var(--radius)}
+.startBlank:hover{background:#c1d7ff}
+@media(max-width:600px){
+ header .status{display:none}
+ .startBlank{margin-left:auto;padding:0 12px;gap:5px}
+}

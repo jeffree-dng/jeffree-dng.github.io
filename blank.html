@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d14">
+<title>Blank Canvas · KOMA.</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="palette.css">
+<link rel="stylesheet" href="export.css">
+<link rel="stylesheet" href="blank.css">
+<script defer src="ui.js"></script>
+<script defer src="ratio.js"></script>
+<script defer src="typefaces.js"></script>
+<script defer src="layers.js?v=blank1"></script>
+<script defer src="export.js"></script>
+<script defer src="alignment.js"></script>
+<script defer src="blank.js"></script>
+<script defer src="studio.js?v=blank1"></script>
+<script defer src="palette.js?v=blank1"></script>
+</head>
+<body>
+<main>
+ <canvas width="2160" height="2160" aria-label="Blank canvas preview"></canvas>
+ <aside>
+  <h1><span>Blank </span>Canvas</h1>
+  <label>Typeface<select id="font"><option value="sans-serif">Gothic</option><option value="serif">Mincho</option></select></label>
+  <details id="idol"></details>
+  <div id="backgroundOptions">
+   <input type="color" hidden id="backdrop" value="#ffffff">
+   <label><input type="checkbox" id="transparent">Transparent background</label>
+   <small hidden>PNG and WebP preserve transparency. JPEG uses white.</small>
+  </div>
+  <small>2160 × 2160 px</small>
+  <button id="save">Export</button>
+ </aside>
+</main>
+</body>
+</html>
