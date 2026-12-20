@@ -199,7 +199,7 @@ function record(e){
  if(!current){current=next;return}
  if(next.key===current.key){current.context=next.context;return}
  const field=e?.target,now=performance.now();
- const continuous=field?.matches('textarea,input[type=text],input:not([type]),input[type=range],input[type=color]')||field?.type==='text';
+ const continuous=field?.matches('textarea,#layerPercent,input[type=text],input:not([type]),input[type=range],input[type=color]')||field?.type==='text';
  if(!continuous||typing!==field||session!==lastSession||now-when>1100){
   before.push(current);if(before.length>40)before.shift()
  }

@@ -226,3 +226,26 @@ label[data-value]:after{content:attr(data-value);color:var(--blue);position:abso
 @media(max-height:520px) and (orientation:landscape){
  .alignDialog{inset:6px 6px auto auto;margin:0;width:min(360px,55%);max-height:calc(100dvh - 12px);border-radius:14px}
 }
+
+/* Selection is a DOM overlay, separate from the export bitmap. */
+.stage{overflow:clip}
+.artboard:has(.transformBox:not([hidden])) .guideBox{display:none}
+.transformBox,.transformBorder{position:absolute;pointer-events:none;user-select:none;-webkit-user-select:none}
+.transformBox{inset:0}
+.transformBorder{border:1px solid #fff;box-shadow:0 0 0 1px #12203c70,inset 0 0 0 1px #12203c28}
+.transformBox button[data-grip]{
+ position:absolute;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;
+ padding:0;width:38px;height:38px;min-height:0;border:none;background:none;
+ border-radius:50%;cursor:nesw-resize;filter:drop-shadow(0 1px 2px #14213eaa)
+}
+.transformBox button[data-grip=rotate]{cursor:grab}
+.transformBox button[data-grip=rotate]:active{cursor:grabbing}
+.transformBox button:not([data-grip=rotate])::before{
+ content:"";width:14px;height:14px;background:white;border-radius:50%;box-shadow:0 0 0 1px #17203940
+}
+.transformBox button[data-grip]:is(:active,:focus-visible)::before{background:#b3d4ff}
+.transformBox button[data-grip]:is(:active,:focus-visible) path{stroke:#b3d4ff}
+#extraProps .sizeLine{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) 86px;gap:14px}
+#extraProps .sizeLine label:after{display:none}
+#extraProps .sizeLine input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
+#extraProps .layerReset button{flex:1}

@@ -39,7 +39,7 @@ function str(s,x,y,z,w=270,c=ink,b=400,space=0,font=jp){
  g.font=b+' '+z+'px '+font;g.fillStyle=c;
  if(!space){g.fillText(s,x,y,w);return}
  let a=Array.from(s),len=a.reduce((sum,ch)=>sum+g.measureText(ch).width,0)+(a.length-1)*space;
- at(x,y,0,()=>{let k=Math.min(1,w/len);g.scale(k,1);let off=g.textAlign==='left'?0:-len/2;g.textAlign='center';for(const ch of a){let cw=g.measureText(ch).width;g.fillText(ch,off+cw/2,0);off+=cw+space}})
+ at(x,y,0,()=>{let k=Math.min(1,w/len);g.scale(k,k);let off=g.textAlign==='left'?0:-len/2;g.textAlign='center';for(const ch of a){let cw=g.measureText(ch).width;g.fillText(ch,off+cw/2,0);off+=cw+space}})
 }
 function col(s,x,y,h,z,c=ink,weights=[]){
  let a=Array.from(s),d=h/a.length;
