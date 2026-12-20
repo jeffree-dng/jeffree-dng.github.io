@@ -14,7 +14,7 @@ window.Layers=(()=>{
    g.shadowColor=f.shadowColor+Math.round(f.strength*2.55).toString(16).padStart(2,'0');
    g.shadowBlur=unit*f.blur;g.shadowOffsetX=unit*f.x;g.shadowOffsetY=unit*f.y
   }else if('shadow' in l.fx)g.shadowColor='transparent';
-  if(f.stroke){
+  if(f.stroke&&!l.lettering){
    const m=g.getTransform();
    g.lineJoin='round';g.lineWidth=2*unit*f.width/(Math.hypot(m.c,m.d)||1);
    g.strokeStyle=f.strokeColor;
@@ -27,12 +27,12 @@ window.Layers=(()=>{
  const segment=type=>typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:type}):null;
  const words=segment('word'),chars=segment('grapheme');
  let controls;
- function linesFor(g,text,width){
+ function linesFor(g,text,width,fx){
   const lines=text.split('\n');
   if(!width)return lines;
   const out=[];
   const segments=(s,by)=>by?Array.from(by.segment(s),v=>v.segment):Array.from(s);
-  const fits=s=>g.measureText(s).width<=width+.001;
+  const fits=s=>(fx?Lettering.span(s,g.font,fx)*em/160:g.measureText(s).width)<=width+.001;
   for(const paragraph of lines){
    let line='';
    for(const word of segments(paragraph,words)){
@@ -62,7 +62,17 @@ window.Layers=(()=>{
   g.scale(k,k);
   g.textBaseline='middle';g.textAlign='center';g.fillStyle=l.color;
   g.font='700 '+em+'px '+(l.fixedFont||$('font').value||'ThinJP,sans-serif');
-  const lines=linesFor(g,l.text,wrap),advance=em*1.2;
+  const lines=linesFor(g,l.text,wrap,l.lettering),advance=em*(l.lettering?1.55:1.2);
+  if(l.lettering){
+   let half=wrap/2;
+   const height=advance*lines.length/2;
+   lines.forEach((line,i)=>{
+    half=Math.max(half,Lettering.span(line,g.font,l.lettering)*em/320+em*.19);
+    const y=advance*(i-(lines.length-1)/2);
+    if(line)paintEffect(g,l,()=>Lettering.draw(g,l,line,0,y,em),()=>g.strokeText(line,0,y))
+   });
+   include(-half*k,-height*k,half*k,height*k);return
+  }
   let half=wrap/2,top=Infinity,bottom=-Infinity;
   lines.forEach((line,i)=>{
    const m=g.measureText(line||'M');
@@ -84,7 +94,7 @@ window.Layers=(()=>{
   for(const l of list){
    if(l.hidden||only&&(l.photo||l.name==='Photos'))continue;
    g.save();
-   const fill=g.fillText;
+   const fill=g.fillText;let glyphIndex=0;
    try{
     if(l.name==='Photos'){jobs.Photos?.();continue}
     const angle=l.angle||0,scale=l.custom?1:(l.size??100)/100;
@@ -128,7 +138,13 @@ window.Layers=(()=>{
        const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
        include(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys))
       }
-      paintEffect(g,l,()=>fill.call(g,text,x,y),()=>g.strokeText(text,x,y));
+      if(l.lettering&&String(text).trim()){
+       const em=parseFloat(g.font.match(/[\d.]+px/)?.[0])||16;
+       const cx=x+(m.actualBoundingBoxRight-m.actualBoundingBoxLeft)/2;
+       const cy=y+(m.actualBoundingBoxDescent-m.actualBoundingBoxAscent)/2;
+       paintEffect(g,l,()=>Lettering.draw(g,l,String(text),cx,cy,em,glyphIndex),()=>g.strokeText(text,x,y));
+       glyphIndex+=Array.from(String(text)).length
+      }else paintEffect(g,l,()=>fill.call(g,text,x,y),()=>g.strokeText(text,x,y));
       if(fit<1)g.restore();if(override)g.restore()
      };
      const job=l.source||l.name;if(Object.hasOwn(jobs,job))jobs[job]()
@@ -239,6 +255,7 @@ window.Layers=(()=>{
    const copies=chosen.map(l=>{
     const copy={...l,name:unique(l.photo?'Image':l.custom?'Text':(l.source||l.name)+' copy')};
     if(l.fx)copy.fx={...l.fx};
+    if(l.lettering)copy.lettering=Lettering.copy(l.lettering);
     if(!l.custom)copy.source=l.source||l.name;
     if(newGroup){copy.group=newGroup;copy.groupAngle=angle}
     copy.x+=.035;copy.y+=.035;
@@ -250,7 +267,7 @@ window.Layers=(()=>{
   $('copyStyle').onclick=()=>{
    const l=selected();
    clipboard={photo:!!l.photo,custom:!!l.custom,size:l.size??100,opacity:l.opacity??100,
-    color:l.color||styles.get(l),font:l.fixedFont||$('font').value,fx:l.fx&&{...l.fx}};
+    lettering:Lettering.copy(l.lettering),color:l.color||styles.get(l),font:l.fixedFont||$('font').value,fx:l.fx&&{...l.fx}};
    selectionUI();$('layerTip').textContent='Style copied. Select a matching layer and tap Paste style.'
   };
   $('pasteStyle').onclick=()=>{
@@ -262,7 +279,8 @@ window.Layers=(()=>{
     if(!!l.custom===s.custom&&marked.size===1)controls.resize(l,s.size);
     if(!l.photo){
      if(s.color)l.color=s.color;
-     l.fixedFont=s.font
+     l.fixedFont=s.font;
+     if(s.lettering)l.lettering=Lettering.copy(s.lettering);else delete l.lettering
     }
    }
    update();controls.show();$('layerTip').textContent='Style applied.'
@@ -281,6 +299,7 @@ window.Layers=(()=>{
   $('unwrapLayer').hidden=!l?.wrapEm
  }
  function sync(){
+  window.syncLettering?.(marked.size>1);
   selectionUI();controls?.render();
   const l=selected();
   $('stack').replaceChildren();
@@ -356,7 +375,7 @@ window.Layers=(()=>{
    const [r,g,b,a]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
    if(a<100||.299*r+.587*g+.114*b>150)color='#1d1d22'
   }
-  if(model.blank&&!props.photo)props.fixedFont=$('font').value;
+  if(model.blank&&!props.photo&&!props.fixedFont)props.fixedFont=$('font').value;
   list.push({...layer(name),custom:true,color,size:8,opacity:100,...props});
   focus(find(name));update();controls.show()
  }
@@ -425,7 +444,7 @@ window.Layers=(()=>{
    update();controls.show();edited()
   };
   $('unwrapLayer').onclick=()=>{delete selected().wrapEm;update();controls.show();edited()};
-  $('layerWords').oninput=e=>{controls.show();selected().text=e.target.value;$('stack').querySelector('[aria-pressed=true]').textContent=e.target.value.trim()||active;model.repaint()};
+  $('layerWords').oninput=e=>{controls.show();selected().text=e.target.value;window.syncLettering?.();$('stack').querySelector('[aria-pressed=true]').textContent=e.target.value.trim()||active;model.repaint()};
   function setSize(e){
    const n=e.target.valueAsNumber;
    if(!Number.isFinite(n))return;
@@ -501,7 +520,7 @@ window.Layers=(()=>{
   c.addEventListener('pointerdown',()=>protect());
   sync()
  }
- return {paintEffect,draw,init,selected,choose,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,viewChanged:()=>controls?.render(),
+ return {paintEffect,draw,init,selected,choose,add,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,viewChanged:()=>controls?.render(),
  restore:(s,name)=>{list=s;focus(find(name)||selected()||list.at(-1));sync();model.repaint()}}
 })();
 

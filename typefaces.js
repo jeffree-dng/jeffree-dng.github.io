@@ -21,6 +21,7 @@ window.KomaFonts=function(redraw){
  const item=new Option(title,files.map(alias).join(',')+',sans-serif');item.dataset.files=files.join(' ');optgroup.append(item)
  }
  select.append(optgroup);
+ Lettering.addFonts(select);
  const modern={'inter':'Inter','jost':'Jost','barlow-condensed':'Barlow Condensed','lato':'Lato','manrope':'Manrope','poppins':'Poppins','ibm-plex-sans':'IBM Plex Sans','montserrat':'Montserrat'};
  const group=document.createElement('optgroup');group.label='Modern sans';
  for(const [n,title] of Object.entries(modern)){
@@ -79,6 +80,7 @@ window.KomaFonts=function(redraw){
   return displayOption(personal,title,n,'Moon Crest')
  }
  window.KomaFontStore={local:userFonts,add:addLocal,async ensure(families){
+  await Lettering.ready(families.filter(f=>Lettering.fonts.includes(f)).map(font=>({font})));
   const options=[...select.options].filter(item=>families.includes(item.value));
   await Promise.allSettled(options.flatMap(item=>(item.dataset.files?.split(' ')||[]).map(load)))
  }};
@@ -106,6 +108,7 @@ window.KomaFonts=function(redraw){
  // Don't discard a working embedded font if the optional Japanese fallback is offline.
  if(userFonts.has(files[0]))await Promise.allSettled(files.slice(1).map(load));
  else await Promise.all(files.map(load));
+ if(Lettering.fonts.includes(option?.value))await Lettering.ready([{font:option.value}]);
  if(ticket!==version)return;
  sample.style.font='400 23px/1.65 '+option.value;sample.textContent=option.dataset.example?option.dataset.example+'　月夜':'WINTER　冬の光';
  note.textContent=option.dataset.example?option.text+' / Kaisei Decol':files.map(f=>f.split('-').map(x=>x[0].toUpperCase()+x.slice(1)).join(' ')).join(' / ');

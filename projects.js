@@ -126,6 +126,12 @@ window.KomaFiles=(()=>{
    return value
   });
   const {inputs,layers}=snapshot.state;
+  for(const layer of layers){
+   const fx=layer.lettering;
+   if(!fx)continue;
+   if(!Lettering.byId.has(fx.id)||!Array.isArray(fx.colors)||fx.colors.length!==6||
+      fx.colors.some(c=>!/^#[0-9a-f]{6}$/i.test(c))||!Number.isFinite(fx.power)||fx.power<10||fx.power>100)throw Error('Invalid effect')
+  }
   await KomaFontStore.ensure([inputs[1],...layers.map(l=>l.fixedFont).filter(Boolean)]);
   return snapshot
  }

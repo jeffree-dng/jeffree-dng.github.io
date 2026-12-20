@@ -17,6 +17,14 @@ choices.forEach(([name,selector])=>to.add(new Option(name,selector)));
 const extra=new Option('Added text','extra');to.add(extra);
 const panel=document.createElement('details');
 panel.id='effects';document.querySelector('#pane2').prepend(panel);
+const effectColors=Array.from({length:6},(_,i)=>{
+ const o=new Option('Effect color '+(i+1),'letter'+i);to.add(o);return o
+});
+const channel=()=>effectColors.findIndex(o=>o.value===to.value);
+window.pickLetterColor=i=>{
+ to.value=effectColors[i].value;root.open=true;hex.dataset.last='';status();
+ root.scrollIntoView({block:'nearest'})
+};
 const target=new Option('Shadow','shadowColor'),edge=new Option('Stroke','strokeColor');
 to.add(target);to.add(edge);
 const effectKey=()=>[target.value,edge.value].includes(to.value)?to.value:null;
@@ -84,14 +92,18 @@ for(const b of panel.querySelectorAll('[data-color]'))b.onclick=()=>{
 syncEffects();
 function status(force=false){
  const layer=Layers.selected();
- extra.disabled=extra.hidden=!layer?.custom||!!layer.photo;
+ const channels=window.letterChannels?.(layer?.lettering?.id)||'';
+ effectColors.forEach((o,i)=>{o.disabled=o.hidden=!channels.includes(i)});
+ if(channel()>=0&&effectColors[channel()].hidden)to.selectedIndex=0;
+ extra.disabled=extra.hidden=!layer?.custom||!!layer.photo||!!channels;
+ if(channels&&(to.value==='extra'||force===true))to.value='letter'+channels[0];
  if(force===true&&!extra.hidden)to.value='extra';
  if(extra.hidden&&to.value==='extra')to.selectedIndex=0;
  target.disabled=edge.disabled=!layer||layer.name==='Photos';
  if(target.disabled&&effectKey())to.selectedIndex=0;
- const added=to.value==='extra'||effectKey(),input=added?null:document.querySelector(to.value);
+ const added=to.value==='extra'||channel()>=0||effectKey(),input=added?null:document.querySelector(to.value);
  if(!added&&!input)return;
- let name='',value=(effectKey()?Layers.effects(layer)[effectKey()]:added?layer.color:input.value).toLowerCase();
+ let name='',value=(channel()>=0?layer.lettering.colors[channel()]:effectKey()?Layers.effects(layer)[effectKey()]:added?layer.color:input.value).toLowerCase();
  const locked=added?layer.locked:input.disabled;
  for(const b of chips.children){let on=b.dataset.hex===value;b.setAttribute('aria-pressed',String(on));b.disabled=locked;if(on)name=b.textContent}
  picker.disabled=hex.disabled=q('#useHex').disabled=locked;
@@ -102,7 +114,11 @@ function status(force=false){
 }
 window.syncPalette=status;
 function apply(value){
- if(effectKey()){
+ if(channel()>=0){
+  const layer=Layers.selected();if(!layer?.lettering||layer.locked)return;
+  layer.lettering.colors[channel()]=value;layer.lettering.palette='Custom';
+  window.syncLettering();KomaModel.repaint()
+ }else if(effectKey()){
   updateFX({[effectKey()]:value,[effectKey().replace('Color','')]:true})
  }else if(to.value==='extra'){
   const layer=Layers.selected();if(layer.locked)return;
