@@ -1,6 +1,7 @@
 (()=>{
  const $=id=>document.getElementById(id),canvas=document.querySelector('main canvas');
  const backdrop=$('backdrop'),clear=$('transparent'),font=$('font');
+ const preview=KomaPreview(canvas,2160,2160);
  function render(out){
   const ctx=out.getContext('2d');
   if(clear.checked)ctx.clearRect(0,0,out.width,out.height);
@@ -17,7 +18,7 @@
    $('bgChip').style.background=clear.checked?'transparent':backdrop.value
   }
  }
- aspectPicker(canvas,2160,2160,(w,h)=>{canvas.width=w;canvas.height=h;repaint()});
+ aspectPicker(canvas,2160,2160,(w,h)=>{preview.resize(w,h);repaint()});
  $('aspect').remove(0);
  $('aspect').value='1:1';
  backdrop.oninput=()=>{clear.checked=false;repaint()};
@@ -36,7 +37,7 @@
  }
  window.KomaModel={
   blank:true,controls:'backdrop transparent',selection,render,repaint,
-  dimensions:()=>[canvas.width,canvas.height],exportName:()=>'KOMA-Canvas',
+  preview,dimensions:preview.dimensions,exportName:()=>'KOMA-Canvas',
   targets:()=>[],read:()=>null,context:()=>null,restore:()=>{}
  };
  font.addEventListener('change',()=>{

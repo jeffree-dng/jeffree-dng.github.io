@@ -1,6 +1,6 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><link rel="stylesheet" href="lettering.css?v=fx1"><script src="lettering.js?v=grip3"></script><script src="transform.js?v=panel1"></script><script src="elements.js?v=ux2"></script><script src="layers.js?v=panel1"></script><meta name="theme-color" content="#0a0d14">
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js?v=motion1"></script><link rel="stylesheet" href="lettering.css?v=fx1"><script src="lettering.js?v=grip3"></script><script src="transform.js?v=motion1"></script><script src="elements.js?v=ux2"></script><script src="layers.js?v=motion1"></script><meta name="theme-color" content="#0a0d14">
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css?v=panel1"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
-<link rel="stylesheet" href="projects.css?v=p1"><script src="projects.js?v=ux2"></script><script defer src="ui.js?v=ux2"></script><script defer src="export.js?v=p1"></script><script defer src="alignment.js?v=grip3"></script><script defer src="viewport.js?v=panel1"></script><script defer src="studio.js?v=panel1"></script><script defer src="palette.js?v=panel1"></script><script defer src="effect-tools.js?v=ux2"></script><link rel="stylesheet" href="editor.css?v=panel1"><script defer src="editor.js?v=panel1"></script><link rel=icon href=logo.png><title>Portrait · KOMA.</title>
+<link rel="stylesheet" href="projects.css?v=p1"><script src="projects.js?v=ux2"></script><script defer src="ui.js?v=ux2"></script><script defer src="export.js?v=p1"></script><script defer src="alignment.js?v=grip3"></script><script defer src="viewport.js?v=motion1"></script><script defer src="studio.js?v=motion1"></script><script defer src="palette.js?v=panel1"></script><script defer src="effect-tools.js?v=ux2"></script><link rel="stylesheet" href="editor.css?v=panel1"><script defer src="editor.js?v=motion1"></script><link rel=icon href=logo.png><title>Portrait · KOMA.</title>
 <script src="typefaces.js?v=fx1"></script>
 
 <main><figure><canvas lang=ja width=2172 height=3072 aria-label="Portrait preview"></canvas></figure>
@@ -24,6 +24,7 @@
 <script>
 let g;
 const $=s=>document.querySelector(s),c=$('canvas'),base=1086;let W=1086,H=1536;
+const preview=KomaPreview(c,2172,3072);
 g=c.getContext('2d');
 const defs=[
 ['Name',['Display name',originalCover.castJP],['Romanized name',originalCover.castRoman]],
@@ -59,7 +60,7 @@ if(img.naturalWidth){
  const bound=(n,total,part)=>{let limit=z<1?(total+part)/2-20:Math.max(0,(part-total)/2);return Math.max(-limit,Math.min(limit,n))};
  u=bound(u,W,w);v=bound(v,H,h);g.drawImage(img,(W-w)/2+u,(H-h)/2+v,w,h)
 }
-}};g.save();g.shadowColor='#00323f38';g.shadowBlur=5*g.canvas.width/c.width;
+}};g.save();g.shadowColor='#00323f38';g.shadowBlur=5*g.canvas.width/preview.width;
 const nameX=right?916:163,foot=preset===1?1351:1446;
 jobs[groups[0].title]=()=>group(0,nameX,(band+foot)/2,(t,r)=>{
  dots(right?861:211,band,false,6,right?21:-21,10);
@@ -105,9 +106,9 @@ c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,u
 c.onpointermove=e=>{if(drag){let k=W/c.getBoundingClientRect().width;u=drag[2]+(e.clientX-drag[0])*k;v=drag[3]+(e.clientY-drag[1])*k;draw()}};
 c.onpointerup=c.onpointercancel=()=>drag=null;
 draw();
-aspectPicker(c,2172,3072,(w,h)=>{let k=Math.max(w/img.width,h/img.height)/Math.max(W/img.width,H/img.height)/2||1;u*=k;v*=k;c.width=w;c.height=h;W=w/2;H=h/2;draw()});
+aspectPicker(c,2172,3072,(w,h)=>{let k=Math.max(w/img.width,h/img.height)/Math.max(W/img.width,H/img.height)/2||1;u*=k;v*=k;preview.resize(w,h);W=w/2;H=h/2;draw()});
 window.KomaModel={
- stock:[sample,emptyPhoto],exportName:()=>'KOMA-Portrait',dimensions:()=>[c.width,c.height],ready:()=>img===sample&&!sample.complete?sample.decode():null,
+ stock:[sample,emptyPhoto],exportName:()=>'KOMA-Portrait',preview,dimensions:preview.dimensions,ready:()=>img===sample&&!sample.complete?sample.decode():null,
  render(out,only){
   const live=g;
   try{g=out.getContext('2d');draw(only)}finally{g=live}

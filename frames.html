@@ -1,6 +1,6 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js"></script><link rel="stylesheet" href="lettering.css?v=fx1"><script src="lettering.js?v=grip3"></script><script src="transform.js?v=panel1"></script><script src="elements.js?v=ux2"></script><script src="layers.js?v=panel1"></script><meta name="theme-color" content="#0a0d14">
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><script src="ratio.js?v=motion1"></script><link rel="stylesheet" href="lettering.css?v=fx1"><script src="lettering.js?v=grip3"></script><script src="transform.js?v=motion1"></script><script src="elements.js?v=ux2"></script><script src="layers.js?v=motion1"></script><meta name="theme-color" content="#0a0d14">
 <link rel="stylesheet" href="base.css"><link rel="stylesheet" href="studio.css?v=panel1"><link rel="stylesheet" href="palette.css"><link rel="stylesheet" href="export.css">
-<link rel="stylesheet" href="projects.css?v=p1"><script src="projects.js?v=ux2"></script><script defer src="ui.js?v=ux2"></script><script defer src="export.js?v=p1"></script><script defer src="alignment.js?v=grip3"></script><script defer src="viewport.js?v=panel1"></script><script defer src="studio.js?v=panel1"></script><script defer src="palette.js?v=panel1"></script><script defer src="effect-tools.js?v=ux2"></script><link rel="stylesheet" href="editor.css?v=panel1"><script defer src="editor.js?v=panel1"></script><link rel=icon href=logo.png><title>Five Frames · KOMA.</title>
+<link rel="stylesheet" href="projects.css?v=p1"><script src="projects.js?v=ux2"></script><script defer src="ui.js?v=ux2"></script><script defer src="export.js?v=p1"></script><script defer src="alignment.js?v=grip3"></script><script defer src="viewport.js?v=motion1"></script><script defer src="studio.js?v=motion1"></script><script defer src="palette.js?v=panel1"></script><script defer src="effect-tools.js?v=ux2"></script><link rel="stylesheet" href="editor.css?v=panel1"><script defer src="editor.js?v=motion1"></script><link rel=icon href=logo.png><title>Five Frames · KOMA.</title>
 <script src="typefaces.js?v=fx1"></script>
 <main><canvas width=2400 height=3360 lang=ja></canvas><aside><h1>Five Frames</h1><p>Choose a frame, add a photo, then drag it into place. Your photos stay on this device.</p><nav></nav>
 <input type=file accept="image/*" hidden id=file><section><button id=add>Add photo</button><button id=clearPic>Remove</button></section>
@@ -14,6 +14,7 @@
 let g;
 const $=s=>document.querySelector(s),c=$('canvas'),pi=Math.PI;
 let sx=1,sy=1,selected=0,drag;
+const preview=KomaPreview(c,2400,3360);
 g=c.getContext('2d');
 const frames=[
 [334,470,542,778,-4,'今日の','主役','は？','魔法使いの\nミナです！'],
@@ -43,7 +44,7 @@ const jobs={Photos:()=>{if(only)return;for(let i of [1,2,3,4,0]){const f=frames[
 text('P O R T R A I T   /   0 1',297,44,15,700);text($('#headline').value,936+1200*(sx-1),49,22,700,351);text('53',81,1640+1680*(sy-1),20,700);text('F I V E   F R A M E S     •     Q & A',969+1200*(sx-1),1640+1680*(sy-1),14,700);
 }};for(let i of [1,2,3,4,0]){let f=frames[i],{x,y,a,w,h,l,k,e,r}=f;jobs['Q&A '+(i+1)]=()=>at(x,y,a,()=>{g.translate(-w/2,-h/2);
 if(!$('#typeOn').checked)return;
-let dw=w-w/sx,dh=h-h/sy;g.shadowColor='#00302199';g.shadowBlur=9*g.canvas.width/c.width;g.fillStyle=document.getElementById("qaInk").value;let q='Question 0'+(i+1);
+let dw=w-w/sx,dh=h-h/sy;g.shadowColor='#00302199';g.shadowBlur=9*g.canvas.width/preview.width;g.fillStyle=document.getElementById("qaInk").value;let q='Question 0'+(i+1);
 let [qx,qy,bx,by,br]=[[432,34,94,659,87],[413,39,77,309,63],[120,38,132,539,83],[85,38,383,587,89],[442,41,80,119,70]][i];arc(q,qx+(qx>250?dw:0),qy,14,140);
 if(i===0||i===2){let X=i?103:467+dw;vert(l,X,73,24,133);let Y=80+Math.min(133,l.length*26.88);vert(k,X,Y,68,203,700);vert(e,X,Y+Math.min(k.length*76.16,203)+8,24,138)}
 else if(i===3){arc(l+k+e,249+dw/2,73,44,402)}
@@ -60,12 +61,12 @@ c.onpointerup=c.onpointercancel=()=>drag=null;
 select(0);draw();
 const baseFrames=frames.map(f=>({...f}));
 aspectPicker(c,2400,3360,(w,h)=>{
- c.width=w;c.height=h;let scale=Math.min(w/1200,h/1680);
+ preview.resize(w,h);let scale=Math.min(w/1200,h/1680);
  sx=w/1200/scale;sy=h/1680/scale;
  frames.forEach((f,i)=>{let b=baseFrames[i];Object.assign(f,{x:b.x*sx,y:b.y*sy,w:b.w*sx,h:b.h*sy,a:b.a/Math.max(sx,sy)})});draw()
 });
 window.KomaModel={
- exportName:()=>'KOMA-Five-Frames',dimensions:()=>[c.width,c.height],
+ exportName:()=>'KOMA-Five-Frames',preview,dimensions:preview.dimensions,
  render(out,only){
   const live=g;
   try{g=out.getContext('2d');draw(only)}finally{g=live}

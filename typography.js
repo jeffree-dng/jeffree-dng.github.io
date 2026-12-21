@@ -1,6 +1,7 @@
 (()=>{
 const $=s=>document.getElementById(s),page=$('preview'),v=id=>$(id).value,fmt=i=>String(i).padStart(2,'0');
-let W=270,H=382,ow=2160,oh=3056;let id=1,set=0,photo=null,offset=[.5,.5],drag;
+const preview=KomaPreview(page,2160,3056);
+let W=270,H=382;let id=1,set=0,photo=null,offset=[.5,.5],drag;
 let edits={};
 const lines=i=>cards[i-1].slice(1).map((sample,j)=>edits[j]??sample);
 const tabs=[...document.querySelectorAll('nav button')];
@@ -171,9 +172,9 @@ $('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;let url=
 page.onpointerdown=e=>{if(collage.checked)return startPan(e);if(photo){page.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...offset]}};
 page.onpointermove=e=>{if(collage.checked)return panTile(e);if(!drag||!photo)return;let k=W/page.clientWidth;fit().forEach((d,i)=>{if(d>.01)offset[i]=Math.min(1,Math.max(0,drag[2+i]-((i?e.clientY:e.clientX)-drag[i])*k/d))});paint()};
 page.onlostpointercapture=()=>{drag=pan=null};
-aspectPicker(page,2160,3056,(w,h)=>{ow=w;oh=h;page.width=w/2;page.height=h/2;let k=Math.min(w/270,h/382);W=w/k;H=h/k;paint()});
+aspectPicker(page,2160,3056,(w,h)=>{preview.resize(w,h);let k=Math.min(w/270,h/382);W=w/k;H=h/k;paint()});
 window.KomaModel={
- exportName:()=>'KOMA-Type-'+fmt(id),dimensions:()=>[ow,oh],ready:()=>fontsReady,
+ exportName:()=>'KOMA-Type-'+fmt(id),preview,dimensions:preview.dimensions,ready:()=>fontsReady,
  tiles(out){
   return {scale:Math.max(out.width/W,out.height/H),items:collage.checked?layout(items.length).map((frame,i)=>({
    img:items[i].img,frame,draw:tileRect(items[i],frame)

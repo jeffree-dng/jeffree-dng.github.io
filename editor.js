@@ -188,8 +188,9 @@
  const isBox=l=>!!(l?.custom&&!l.photo&&!l.shape);
  const focusLayer=el('div','selectionLabel');
  const toText=btn('Edit text',()=>{show(1);words.focus({preventScroll:true})},'toText');
- let previous;
+ let previous,multiple;
  window.syncTools=many=>{
+  multiple=many;
   const l=Layers.selected(),vertical=!!l?.vertical,box=isBox(l)&&!many;
   syncImageTools(l,many);
   editor.hidden=!box;intro.hidden=box;toText.hidden=!box;
@@ -333,23 +334,25 @@
   };
   const preview=el('canvas','layerMini');preview.width=88;preview.height=72;
   preview.onclick=()=>row.firstChild.click();
-  row.append(preview,grab);thumb(row,l)
+  row.append(preview,grab)
  };
  window.refreshStack=()=>{
-  if(!stack.children.length)return;
+  if(layers.hidden||list.hidden||!stack.children.length)return;
   const active=Layers.selected(),a=Layers.bounds(active),overlap=filter.lastChild.getAttribute('aria-pressed')==='true';
   for(const row of stack.children){
    const l=rows.get(row);if(!l)continue;
    const b=overlap&&Layers.bounds(l);
-   row.hidden=overlap&&l!==active&&!(a&&b&&b.x<a.r&&b.r>a.x&&b.y<a.b&&b.b>a.y);
+   const hide=overlap&&l!==active&&!(a&&b&&b.x<a.r&&b.r>a.x&&b.y<a.b&&b.b>a.y);
+   if(row.hidden!==hide)row.hidden=hide;
+   if(hide)continue;
    if(l===active&&l.custom&&!l.photo){
     const key=[l.color,l.text,l.fixedFont].join('|');
     if(row.dataset.key!==key){
      row.dataset.key=key;thumb(row,l);
      if(!l.shape)row.firstChild.textContent=l.text?.trim()||l.name;
-     focusLayer.textContent=l.shape?Elements.name(l.shape):l.text?.trim()||l.name
+     if(!multiple)focusLayer.textContent=l.shape?Elements.name(l.shape):l.text?.trim()||l.name
     }
-   }
+   }else if(!row.dataset.drawn){row.dataset.drawn='1';thumb(row,l)}
   }
  };
  setPanel(0);

@@ -90,6 +90,7 @@ function draw(exporting=false,details){
 }
 if(home){sheet.onload=()=>{setup($('grid'),false);draw();setup($('dia'),true);draw()};sheet.src='travel.png';return}
 setup(document.querySelector('canvas'),diamond);
+const preview=KomaPreview(canvas,W*2,H*2);
 let name=diamond?'Diamond':'Mosaic';
 document.querySelector('h1').textContent=name;document.title=name+' · KOMA.';
 $('random').hidden=$('boxlabel').hidden=$('cap').hidden=diamond;$('ink').value=diamond?'#111111':'#ffffff';$('gap').value=diamond?18:6;
@@ -138,11 +139,11 @@ $('files').onchange=async e=>{
 };
 const nativeHeight=H;
 aspectPicker(canvas,3072,H*2,(w,h)=>{
- W=canvas.width=w/2;H=canvas.height=h/2;flip=w<h;
+ W=w/2;H=h/2;preview.resize(w,h);flip=w<h;
  fx=W/(flip?nativeHeight:1536);fy=H/(flip?1536:nativeHeight);draw()
 });
 window.KomaModel={
- exportName:()=>'KOMA-'+name,dimensions:()=>[W*2,H*2],
+ exportName:()=>'KOMA-'+name,preview,dimensions:preview.dimensions,
  ready:()=>!sheet.complete&&photos.some(p=>p.sample>=0&&!p.img)?sheet.decode():null,
  tiles(out){
   return {scale:Math.max(out.width/W,out.height/H),items:regions.map((poly,i)=>{

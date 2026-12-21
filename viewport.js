@@ -24,9 +24,20 @@ window.KomaViewport=function(stage,board,canvas){
   const r=stage.getBoundingClientRect();
   return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]
  }
+ let resolutionTimer;
+ function settle(){
+  clearTimeout(resolutionTimer);
+  resolutionTimer=setTimeout(()=>{
+   if(pointers.size)return;
+   resolutionTimer=0;
+   if(KomaModel.preview.zoomTo(scale))KomaModel.repaint()
+  },180)
+ }
+ window.addEventListener('resize',settle);
  function zoom(factor,focus=[0,0],move=focus){
   const next=Math.max(1,Math.min(8,scale*factor));
   x=move[0]+(x-focus[0])*next/scale;y=move[1]+(y-focus[1])*next/scale;
+  if(scale!==next)settle();
   scale=next;paint()
  }
  minus.onclick=()=>zoom(1/1.4);plus.onclick=()=>zoom(1.4);fit.onclick=()=>zoom(1/scale);
@@ -65,12 +76,14 @@ window.KomaViewport=function(stage,board,canvas){
  },true);
  function end(e){
   if(!e.isTrusted&&e.type==='pointercancel'&&canceling)return;
-  if(!pointers.delete(e.pointerId)||!consuming)return;
+  if(!pointers.delete(e.pointerId))return;
+  if(!pointers.size&&resolutionTimer)settle();
+  if(!consuming)return;
   e.stopImmediatePropagation();if(!pointers.size)consuming=false;else gesture=pose()
  }
  let canceling=false;
  for(const event of ['pointerup','pointercancel'])window.addEventListener(event,end,true);
- window.addEventListener('blur',()=>{pointers.clear();consuming=false});
+ window.addEventListener('blur',()=>{pointers.clear();consuming=false;if(resolutionTimer)settle()});
  new ResizeObserver(paint).observe(stage);
  new MutationObserver(paint).observe(canvas,{attributes:true,attributeFilter:['width','height']});
  paint()

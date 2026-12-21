@@ -1,6 +1,7 @@
 (()=>{
 let g;
 const $=id=>document.getElementById(id),c=document.querySelector('canvas'),tabs=document.querySelectorAll('nav button'),sample=new Image();
+const preview=KomaPreview(c,2172,3072);
 g=c.getContext('2d');
 const fields=['name','roman','badge','role','unit','body','accent','letter'];
 function crop(avatar=false){return {z:avatar?1.4:1,x:avatar?.67:.5,y:avatar?.055:0}}
@@ -57,7 +58,8 @@ function picture(i,j,x,y,w,h){
  if(j){g.fillStyle=p.letter;flower(x+w/2,y+h/2,w*.58,p.letter,1,24);g.beginPath();g.arc(x+w/2,y+h/2,w*.49,0,Math.PI*2)}
  else g.rect(x,y,w,h);
  g.clip();g.fillStyle='white';g.fillRect(x,y,w,h);
- let b={i,j,x,y,w,h,s};boxes.push(b);
+ let b={i,j,x,y,w,h,s};
+ if(g.canvas===c&&!Layers.moving)boxes.push(b);
  if(img.naturalWidth){
  let sw=img===sample?img.width/2-4:img.width,sh=img.height,k=Math.max(w/sw,h/sh)*s.z;
  b.dx=sw*k-w;b.dy=sh*k-h;
@@ -79,7 +81,7 @@ function panel(i,x,y,w,h,base){
  g.fillStyle=p.letter;g.beginPath();g.roundRect(207,46,279,23,12);g.fill();
  text(p.unit,346,57,13,260,dark,700,'center');
  g.fillStyle=p.letter;g.beginPath();g.arc(222,95,15,0,Math.PI*2);g.fill();text(p.badge,222,95,17,25,dark,700,'center');
- text(p.role,244,95,18,235);g.shadowColor=edge;g.shadowOffsetY=4*g.canvas.width/c.width;text(p.name,205,146,54,283,p.letter,900);g.shadowOffsetY=0;
+ text(p.role,244,95,18,235);g.shadowColor=edge;g.shadowOffsetY=4*g.canvas.width/preview.width;text(p.name,205,146,54,283,p.letter,900);g.shadowOffsetY=0;
  text(Array.from(p.roman).join(' '),208,190,13,275);
  for(let a=0;a<27;a++)flower(55+a*16,221,a%2?2:7,p.letter,.96,8);
  g.restore();g.restore();
@@ -92,12 +94,14 @@ function panel(i,x,y,w,h,base){
  if(line&&g.measureText(line+ch).width>bw){rows.push(line);line=''}line+=ch}rows.push(line)}
  if(rows.length*size*1.5<=bh)break;size*=.94
  }while(size>0.3);
- g.save();g.textAlign='left';g.textBaseline='top';g.fillStyle=p.letter;g.shadowColor='#18253f45';g.shadowBlur=2*g.canvas.width/c.width;
+ g.save();g.textAlign='left';g.textBaseline='top';g.fillStyle=p.letter;g.shadowColor='#18253f45';g.shadowBlur=2*g.canvas.width/preview.width;
  rows.forEach((line,a)=>g.fillText(line,x+w*.095,y+246*k+size*1.5*a,bw));g.restore()
 }
 function draw(){
- const W=c.width/2,H=c.height/2,w=W/2-5,h=H*.407;
- g.setTransform(g.canvas.width/W,0,0,g.canvas.height/H,0,0);g.clearRect(0,0,W,H);Layers.paper(g,W,H);boxes=[];
+ const W=preview.width/2,H=preview.height/2,w=W/2-5,h=H*.407;
+ g.setTransform(g.canvas.width/W,0,0,g.canvas.height/H,0,0);g.clearRect(0,0,W,H);Layers.paper(g,W,H);
+ // Photo crop targets stay in layout space while layer transforms run.
+ if(g.canvas===c&&!Layers.moving)boxes=[];
  const jobs={Photos:()=>{profiles.forEach((p,i)=>{
  tabs[i].style.setProperty('--dot',p.accent);
  let x=i*(w+10),y=i?0:h,ph=H-h,scale=Math.min(w/530,ph/770),dec=$('flowers').selectedIndex!==2;
@@ -122,16 +126,16 @@ function draw(){
  jobs['Right profile']=()=>panel(1,w+10,H-h,w,h);
  Layers.draw(g,jobs)
 }
-function point(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/2/r.width,(e.clientY-r.top)*c.height/2/r.height]}
+function point(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*preview.width/2/r.width,(e.clientY-r.top)*preview.height/2/r.height]}
 c.onpointerdown=e=>{let [x,y]=point(e),b=boxes.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);if(!b)return;
  c.setPointerCapture(e.pointerId);drag={b,x,y,u:b.s.x,v:b.s.y};select(b.i,b.j)};
 c.onpointermove=e=>{if(!drag)return;let [x,y]=point(e),d=drag,b=d.b,clamp=t=>Math.max(0,Math.min(1,t));
  if(b.dx>0)b.s.x=clamp(d.u-(x-d.x)/b.dx);if(b.dy>0)b.s.y=clamp(d.v-(y-d.y)/b.dy);draw()};
 c.onlostpointercapture=()=>drag=null;
 $('flowers').onchange=draw;
-aspectPicker(c,2172,3072,(w,h)=>{c.width=w;c.height=h;draw()});
+aspectPicker(c,2172,3072,(w,h)=>{preview.resize(w,h);draw()});
 window.KomaModel={
- exportName:()=>'KOMA-Bloom-Duo',dimensions:()=>[c.width,c.height],ready:()=>ready,
+ exportName:()=>'KOMA-Bloom-Duo',preview,dimensions:preview.dimensions,ready:()=>ready,
  render(out,only){
   const live=g;
   try{g=out.getContext('2d');draw(only)}finally{g=live}

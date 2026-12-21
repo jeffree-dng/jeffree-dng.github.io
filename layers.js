@@ -50,6 +50,63 @@ window.Layers=(()=>{
   }
   return out
  }
+ // Repeatedly scaling a camera original, especially with a blurred shadow,
+ // can dominate a gesture. Only use these small copies on the live canvas.
+ // Originals remain in the project and are always used by export.
+ const previews=new Map();
+ let previewPixels=0;
+ function prunePhotos(){
+  if(!previews.size)return;
+  const keep=new Set(list.map(l=>l.photo));
+  for(const [img,tile] of previews){
+   if(keep.has(img))continue;
+   previews.delete(img);previewPixels-=tile.width*tile.height;
+   tile.width=tile.height=0
+  }
+ }
+ function previewPhoto(img,a,b){
+  const edge=Math.max(img.width,img.height);
+  const limit=Math.min(1600,Math.max(c.width,c.height));
+  if(edge<=limit*1.25||Math.max(a,b)>limit*1.2)return img;
+  const old=previews.get(img);
+  if(old&&Math.max(old.width,old.height)>=limit)return old;
+  const w=Math.max(1,Math.round(img.width*limit/edge));
+  const h=Math.max(1,Math.round(img.height*limit/edge));
+  const pixels=previewPixels+w*h-(old?old.width*old.height:0);
+  if(pixels>5000000)return img;
+  const tile=old||document.createElement('canvas');
+  tile.width=w;tile.height=h;
+  const g=tile.getContext('2d');
+  g.imageSmoothingQuality='high';g.drawImage(img,0,0,w,h);
+  previews.set(img,tile);previewPixels=pixels;
+  return tile
+ }
+ // Blur the moving image's alpha once, including transparent cutouts.
+ // Keep the shadow offset in screen axes when the image rotates. On release
+ // use the exact blur again at the final dimensions, before dropping the cache.
+ function drawPhoto(g,l,img,w,h){
+  if(cache&&g.canvas===c&&!cache.final&&l.fx?.shadow&&(cache.shadows.size<4||cache.shadows.has(l))){
+   let mask=cache.shadows.get(l);
+   if(!mask){
+    const k=Math.min(1,384/Math.max(w,h));
+    const pad=Math.ceil(g.shadowBlur*k*2)+2;
+    const tile=document.createElement('canvas');
+    tile.width=Math.ceil(w*k)+2*pad;tile.height=Math.ceil(h*k)+2*pad;
+    const ctx=tile.getContext('2d');
+    ctx.shadowColor=g.shadowColor;ctx.shadowBlur=g.shadowBlur*k;
+    // Offset the source completely off the tile so only its shadow remains.
+    ctx.shadowOffsetX=tile.width;
+    ctx.drawImage(img,pad-tile.width,pad,w*k,h*k);
+    mask={tile,pad,width:w*k,height:h*k};cache.shadows.set(l,mask)
+   }
+   const {tile,pad,width,height}=mask,x=w/width,y=h/height;
+   const co=Math.cos(l.angle||0),si=Math.sin(l.angle||0);
+   const dx=co*g.shadowOffsetX+si*g.shadowOffsetY,dy=co*g.shadowOffsetY-si*g.shadowOffsetX;
+   g.shadowColor='transparent';
+   g.drawImage(tile,dx-w/2-pad*x,dy-h/2-pad*y,tile.width*x,tile.height*y)
+  }
+  g.drawImage(img,-w/2,-h/2,w,h)
+ }
  function freeLayer(g,l,w,h,include){
   const size=Math.min(w,h)*l.size/100;
   if(l.shape){
@@ -60,7 +117,8 @@ window.Layers=(()=>{
   }
   if(l.photo){
    const s=size/Math.max(l.photo.width,l.photo.height),a=l.photo.width*s*(l.stretchX||1),b=l.photo.height*s*(l.stretchY||1);
-   paintEffect(g,l,()=>g.drawImage(l.photo,-a/2,-b/2,a,b),()=>g.strokeRect(-a/2,-b/2,a,b));
+   const photo=g.canvas===c?previewPhoto(l.photo,a,b):l.photo;
+   paintEffect(g,l,()=>drawPhoto(g,l,photo,a,b),()=>g.strokeRect(-a/2,-b/2,a,b));
    include(-a/2,-b/2,a/2,b/2);
    return
   }
@@ -155,11 +213,85 @@ window.Layers=(()=>{
   if($('transparent')?.checked)return;
   g.fillStyle=color||$('pageColor')?.value||'#ffffff';g.fillRect(0,0,w,h)
  }
+ // Gesture state changes immediately, but paint only the latest pose per
+ // display frame. A normal paint supersedes it. Release flushes the last pose.
+ let pendingFrame=0,moving=false,cache=null;
+ function discardMotion(){
+  if(pendingFrame){cancelAnimationFrame(pendingFrame);pendingFrame=0}
+  if(!cache)return;
+  for(const {tile} of cache.shadows.values())tile.width=tile.height=0;
+  for(const surface of [cache.under,cache.over]){
+   if(surface)surface.width=surface.height=0
+  }
+  cache=null
+ }
+ function paintMotion(){
+  pendingFrame=0;moving=true;
+  try{model.repaint()}finally{moving=false}
+ }
+ function requestMotion(){
+  if(!pendingFrame)pendingFrame=requestAnimationFrame(paintMotion)
+ }
+ function endMotion(){
+  if(pendingFrame||cache?.shadows.size){
+   cancelAnimationFrame(pendingFrame);
+   if(cache){cache.final=true;paintMotion()}
+   else model.repaint()
+  }
+  discardMotion()
+ }
+ // Snapshot only the stationary runs outside the selection. Layers between
+ // non-adjacent group members stay in the live pass to preserve z-order.
+ function buildCache(g,jobs){
+  const first=list.findIndex(l=>marked.has(l.name));
+  let end=list.length;
+  while(end>first&&!marked.has(list[end-1].name))end--;
+  function capture(){
+   const surface=document.createElement('canvas');
+   surface.width=c.width;surface.height=c.height;
+   surface.getContext('2d').drawImage(c,0,0);
+   return surface
+  }
+  let under=null,over=null,below=[],above=[];
+  if(first>0||end<list.length){
+   paintLayers(g,jobs,false,true,0,first);
+   under=capture();below=hits;hits=[];
+   if(end<list.length){
+    g.save();g.resetTransform();g.clearRect(0,0,c.width,c.height);g.restore();
+    paintLayers(g,jobs,false,true,end,list.length);
+    over=capture();above=hits;hits=[]
+   }
+  }
+  return {first,end,under,over,below,above,shadows:new Map()}
+ }
+ function composite(g,surface,replace){
+  if(!surface)return;
+  g.save();g.resetTransform();g.shadowColor='transparent';g.globalAlpha=1;
+  g.globalCompositeOperation=replace?'copy':'source-over';
+  g.drawImage(surface,0,0);g.restore()
+ }
  function draw(g,jobs,only=false){
   if(!list.length)list=Object.keys(jobs).map(layer);
-  const w=g.canvas.width,h=g.canvas.height,preview=g.canvas===c&&!only;
-  if(preview){hits=[];boxes.clear();styles.clear()}
-  for(const l of list){
+  if(g.canvas!==c||only)return paintLayers(g,jobs,only,false,0,list.length);
+  if(!moving)discardMotion();
+  hits=[];
+  if(moving&&marked.size){
+   if(!cache)cache=buildCache(g,jobs);
+   composite(g,cache.under,true);
+   paintLayers(g,jobs,false,true,cache.first,cache.end);
+   composite(g,cache.over,false);
+   hits=cache.below.concat(hits,cache.above)
+  }else{
+   boxes.clear();styles.clear();
+   paintLayers(g,jobs,false,true,0,list.length)
+  }
+  c.classList.toggle('transparent',!!$('transparent')?.checked);
+  window.syncPage?.();groupBox();controls?.render();window.refreshStack?.()
+ }
+ function paintLayers(g,jobs,only,preview,start,end){
+  const w=g.canvas.width,h=g.canvas.height;
+  for(let i=start;i<end;i++){
+   const l=list[i];
    if(l.hidden||only&&(l.photo||l.name==='Photos'))continue;
    g.save();
    const fill=g.fillText;let glyphIndex=0;
@@ -224,7 +356,6 @@ window.Layers=(()=>{
     }
    }finally{g.fillText=fill;g.restore()}
   }
-  if(preview){c.classList.toggle('transparent',!!$('transparent')?.checked);window.syncPage?.();groupBox();controls?.render();window.refreshStack?.()}
  }
  // Selection is transient. Only group membership and the transformed poses
  // belong to the document, so ungroup never has to rasterize an element.
@@ -363,13 +494,16 @@ window.Layers=(()=>{
  function refresh(){model.repaint();window.recordEdit?.()}
  function syncSize(typing=false){
   const l=selected(),input=$('layerSize');
-  input.value=l?.size??100;
-  input.setAttribute('aria-valuetext',input.value+'%');
-  if(!typing)$('layerPercent').value=input.value;
-  $('unwrapLayer').textContent=l?.photo?'Restore ratio':l?.vertical?'Auto height':'Auto width';
+  const value=String(l?.size??100);
+  if(input.value!==value)input.value=value;
+  if(input.getAttribute('aria-valuetext')!==input.value+'%')input.setAttribute('aria-valuetext',input.value+'%');
+  if(!typing&&$('layerPercent').value!==input.value)$('layerPercent').value=input.value;
+  const label=l?.photo?'Restore ratio':l?.vertical?'Auto height':'Auto width';
+  if($('unwrapLayer').textContent!==label)$('unwrapLayer').textContent=label;
   $('unwrapLayer').hidden=l?.photo?!(l.stretchX||l.stretchY):!l?.wrapEm
  }
  function sync(){
+  prunePhotos();
   window.syncLettering?.(marked.size>1);window.syncTools?.(marked.size>1);
   selectionUI();controls?.render();
   const l=selected();
@@ -444,11 +578,17 @@ window.Layers=(()=>{
  }
  function choose(name){focus(find(name));sync();controls.show()}
  function update(){sync();refresh()}
+ // Keep color sampling off the large, frequently animated canvas.
+ const probe=document.createElement('canvas');
+ probe.width=probe.height=1;
+ const pixel=probe.getContext('2d',{willReadFrequently:true});
  function add(props){
   const name=unique(props.photo?'Image':props.shape?'Shape':'Text');
   let color='#ffffff';
   if(!props.photo){
-   const [r,g,b,a]=c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data;
+   pixel.clearRect(0,0,1,1);
+   pixel.drawImage(c,Math.floor(c.width/2),Math.floor(c.height/2),1,1,0,0,1,1);
+   const [r,g,b,a]=pixel.getImageData(0,0,1,1).data;
    if(a<100||.299*r+.587*g+.114*b>150)color='#1d1d22'
   }
   if(model.blank&&!props.photo&&!props.shape&&!props.fixedFont)props.fixedFont=$('font').value;
@@ -514,7 +654,9 @@ window.Layers=(()=>{
    focus(list.at(-1));update();
    if(notify)toast?.((removed.size===1?'Layer':removed.size+' layers')+' removed. Tap Undo to restore.',true)
   }
-  controls=KomaTransform(c,target,boxes,()=>{syncSize();model.repaint()},edited,removeSelection);
+  controls=KomaTransform(c,target,boxes,()=>{
+   syncSize();requestMotion()
+  },()=>{endMotion();edited()},removeSelection);
   $('addText').onclick=()=>{add({text:'new text'});$('layerWords').select()};
   let replace;
   $('replaceLayer').onclick=()=>{replace=selected();$('layerFile').click()};
@@ -544,15 +686,33 @@ window.Layers=(()=>{
    update();controls.show()
   };
   $('layerWords').oninput=e=>{controls.show();selected().text=e.target.value;window.syncLettering?.();$('stack').querySelector('[aria-pressed=true]').textContent=e.target.value.trim()||active;model.repaint()};
+  // Side-panel scrubbing follows the same cadence as the on-canvas grips.
+  let scrub;
+  for(const field of [$('layerSize'),$('layerOpacity')]){
+   field.addEventListener('pointerdown',e=>{
+    if(e.isPrimary&&e.button===0)scrub={field,id:e.pointerId,layer:selected()}
+   });
+  }
+  function finishScrub(e){
+   if(!scrub||e.pointerId!=null&&scrub.id!==e.pointerId)return;
+   scrub=null;endMotion()
+  }
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+   window.addEventListener(event,finishScrub,true);
+  window.addEventListener('blur',finishScrub);
+  function paintField(field){
+   if(scrub?.field===field&&scrub.layer===selected())requestMotion();
+   else model.repaint()
+  }
   function setSize(e){
    const n=e.target.valueAsNumber;
    if(!Number.isFinite(n))return;
-   controls.resize(selected(),n);syncSize(e.target===$('layerPercent')&&document.activeElement===e.target);model.repaint();controls.show()
+   controls.resize(selected(),n);syncSize(e.target===$('layerPercent')&&document.activeElement===e.target);paintField(e.target);controls.show()
   }
   $('layerSize').oninput=$('layerPercent').oninput=setSize;
   $('layerPercent').onchange=$('layerPercent').onblur=e=>{e.target.value=$('layerSize').value};
   $('layerPercent').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
-  $('layerOpacity').oninput=e=>{selected().opacity=+e.target.value;model.repaint()};
+  $('layerOpacity').oninput=e=>{selected().opacity=+e.target.value;paintField(e.target)};
   $('layerColor').onclick=()=>{window.syncPalette?.(true);window.openPaint?.()};
   const fx=document.createElement('button');fx.textContent='Shadow & stroke';fx.id='editEffects';
   $('extraProps').before(fx);
@@ -581,7 +741,7 @@ window.Layers=(()=>{
    c.setPointerCapture(e.pointerId);
    const poses=members().map(layer=>({layer,x:layer.x,y:layer.y}));
    const guides=subject.multi?hits.map(h=>marked.has(h.l.name)?{...h,l:subject}:h):hits;
-   drag={l:subject,poses,x:x-subject.x,y:y-subject.y,id:e.pointerId,snap:alignment.begin(guides,subject),startX:e.clientX,startY:e.clientY}
+   drag={l:subject,poses,box:boxes.get(subject),ox:subject.x,oy:subject.y,x:x-subject.x,y:y-subject.y,id:e.pointerId,snap:alignment.begin(guides,subject),startX:e.clientX,startY:e.clientY}
   },true);
   c.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
@@ -597,15 +757,16 @@ window.Layers=(()=>{
    if(l.multi){
     for(const p of drag.poses){p.layer.x=p.x+dx;p.layer.y=p.y+dy}
    }else{l.x=dx;l.y=dy}
-   model.repaint();
-   // Test the selection as a unit. A partially visible group stays intact.
-   if(outside(boxes.get(l)))removeSelection()
+   // Test immediately even if the next animation frame hasn't run yet.
+   const b=drag.box;
+   if(b&&outside({...b,cx:b.cx+dx-drag.ox,cy:b.cy+dy-drag.oy}))removeSelection();
+   else requestMotion()
   },true);
   function finish(e){
    if(!drag||(e&&e.pointerId!==drag.id))return;
    const moved=drag.moved;
    drag=null;alignment.reset();
-   if(moved)edited()
+   if(moved){endMotion();edited()}
   }
   for(const name of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(name,finish,true);
   window.addEventListener('blur',()=>finish());
@@ -637,7 +798,7 @@ window.Layers=(()=>{
   if(list.slice(Math.min(from,to),Math.max(from,to)+1).some(m=>m.locked))return false;
   list.splice(from,1);list.splice(to,0,l);focus(l);update();controls.show();return true
  }
- return {sync,paper,bounds,align,reorder,update,paintEffect,draw,init,selected,choose,add,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,viewChanged:()=>controls?.render(),
+ return {get moving(){return moving},sync,paper,bounds,align,reorder,update,paintEffect,draw,init,selected,choose,add,effects,refresh,protect,locked:name=>!!find(name)?.locked,read:()=>list,viewChanged:()=>controls?.render(),
  restore:(s,name)=>{list=s;focus(find(name)||selected()||list.at(-1));sync();model.repaint()}}
 })();
 

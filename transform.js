@@ -24,8 +24,8 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit,remove){
  const free=l=>l.custom&&!l.photo&&!l.shape;
  const turn=Math.PI/4,rad=Math.PI/180;
  const offset=(node,x,y,angle=0)=>{
-  node.style.left=x+'px';node.style.top=y+'px';
-  node.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
+  node.style.left=node.style.top='0';
+  node.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+angle+'rad)'
  };
  function render(){
   const l=selected(),b=boxes.get(l);
@@ -33,6 +33,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit,remove){
   if(root.hidden)return;
   const rect=canvas.getBoundingClientRect(),{width:w,height:h}=rect;
   if(!w||!h)return;
+  const stage=canvas.closest('.stage').getBoundingClientRect();
   const x=b.cx*w,y=b.cy*h,cos=Math.cos(b.angle),sin=Math.sin(b.angle);
   const a=b.width*w/2,d=b.height*h/2;
   offset(border,x,y,b.angle);
@@ -57,9 +58,8 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit,remove){
   }else place(rotate,0,d+20,'Rotate layer');
   // Follow the local top edge but keep the bin upright. Leave room for
   // the vertical wrapping grip and switch corners when near a stage edge.
-  const stage=canvas.closest('.stage').getBoundingClientRect();
   const label=l.multi?'Delete selected layers':l.photo?'Delete image':l.shape?'Delete element':'Delete text';
-  trash.title=label;trash.setAttribute('aria-label',label);
+  if(trash.title!==label){trash.title=label;trash.setAttribute('aria-label',label)}
   const gap=vertical&&a<36?40:23;
   const candidates=[[a,-d-gap],[-a,-d-gap],[a+gap,-d],[-a-gap,-d]];
   if(d>=42&&a>=22)candidates.push([a-18,-d+18],[-a+18,-d+18]);
