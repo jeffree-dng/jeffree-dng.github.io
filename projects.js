@@ -325,10 +325,11 @@ window.KomaFiles=(()=>{
   };
   window.addEventListener('pagehide',()=>{if(pending)flush()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&pending)flush()});
-  document.querySelectorAll('.exit,.galleryBar a').forEach(a=>a.addEventListener('click',async e=>{
-   if(e.metaKey||e.ctrlKey||e.shiftKey||!pending)return;
+  document.addEventListener('click',async e=>{
+   const a=e.target.closest?.('.exit,.galleryBar a,.templateLinks a');
+   if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||!pending)return;
    e.preventDefault();if(await flush())location.href=a.href
-  }));
+  });
   status('Autosaves on this device','new');
   if(loading){
    editor.main.inert=true;

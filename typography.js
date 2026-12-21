@@ -66,7 +66,7 @@ function drawCollage(g,preview,details){
   if(crop)g.drawImage(crop.img,...crop.args);else g.drawImage(p.img,...tileRect(p,[x,y,w,h]));
   g.restore()
  });
- g.globalAlpha=+v('wash')/100;g.fillStyle=v('paper');g.fillRect(0,0,W,H);g.globalAlpha=1;
+ g.save();if($('transparent')?.checked)g.globalCompositeOperation='source-atop';g.globalAlpha=+v('wash')/100;g.fillStyle=v('paper');g.fillRect(0,0,W,H);g.restore();
  if(preview&&items.length){
   g.strokeStyle='#477aff';g.lineWidth=1.4;g.strokeRect(...tiles[selected])
  }
@@ -146,10 +146,11 @@ function fit(){
 }
 function paint(out=page,transparent=false,details){
  let g=out.getContext('2d'),k=out.width/W;g.setTransform(k,0,0,out.height/H,0,0);g.clearRect(0,0,W,H);
+ if(!transparent)Layers.paper(g,W,H,v('paper'));
  Layers.draw(g,{Photos:()=>{if(!transparent){
- g.fillStyle=v('paper');g.fillRect(0,0,W,H);
+ g.fillStyle=v('paper');
  if(collage.checked)drawCollage(g,out===page,details);
- else if(photo){let [x,y]=fit();g.drawImage(photo,-x*offset[0],-y*offset[1],W+x,H+y);g.globalAlpha=Number(v('tintPhoto'))/100;g.fillRect(0,0,W,H);g.globalAlpha=1}
+ else if(photo){let [x,y]=fit();g.drawImage(photo,-x*offset[0],-y*offset[1],W+x,H+y);if($('transparent')?.checked)g.globalCompositeOperation='source-atop';g.globalAlpha=Number(v('tintPhoto'))/100;g.fillRect(0,0,W,H);g.globalAlpha=1}
  }
  },'Text template':()=>render(g,id,lines(id),{W,H,family:v('font'),ink:v('ink'),box:v('box'),accent:v('reverse'),border:false})},transparent);
  if($('border').checked){g.lineWidth=1.3;g.strokeStyle=v('ink');g.strokeRect(.65,.65,W-1.3,H-1.3)}

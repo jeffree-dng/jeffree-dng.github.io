@@ -16,9 +16,9 @@ top.append(type?q('#back'):home,title,expand,save);
 const artboard=el('div','artboard');artboard.append(canvas);stage.append(artboard);
 if(!type)q('header')?.remove();
 main.classList.add('workspace');
-const panes=['Photos','Text','Style','Size','Layers'].map((name,i)=>{
+const panes=['Photos','Text','Style','Size','Layers','Elements','Templates'].map((name,i)=>{
  const panel=el('div','pane'),b=el('button','tool',name);
- b.prepend(icon(name.toLowerCase()));
+ b.prepend(icon(i===5?'elements':i===6?'grid':name.toLowerCase()));
  panel.id='pane'+i;b.setAttribute('aria-controls',panel.id);
  b.onclick=()=>switchTool(i);tools.append(b);body.append(panel);return panel
 });
@@ -27,7 +27,12 @@ const [photos,text,style,format]=panes;
 main.dataset.view=blank?'blank':type?'type':duo?'duo':frames?'frames':mosaic?'collage':'portrait';
 function switchTool(i){
  panes.forEach((p,n)=>{p.hidden=i!==n;tools.children[n].setAttribute('aria-pressed',i===n)});
- body.scrollTop=0
+ body.scrollTop=0;
+ const b=tools.children[i];
+ if(tools.clientWidth&&tools.scrollWidth>tools.clientWidth){
+  const rect=b.getBoundingClientRect(),bar=tools.getBoundingClientRect();
+  if(rect.left<bar.left||rect.right>bar.right)tools.scrollLeft+=rect.left-bar.left-(bar.width-rect.width)/2
+ }
 }
 const group=el('div','context');
 function moveRange(to,first,last){
@@ -47,7 +52,7 @@ const overlay=q('#overlay,#type');
 if(overlay){overlay.replaceChildren(icon('layers'),'Text & graphics only');overlay.setAttribute('aria-haspopup','dialog');format.append(overlay)}
 if(overlay)hint(format,'Export a transparent PNG without photos.');
 if(blank){
- tools.children[0].hidden=tools.children[1].hidden=true;
+
  style.append(font,q('.fontSample'),q('#backgroundOptions'));
  note.textContent='Changing the ratio keeps your layers. Check their positions before exporting.';
 }else if(type){
@@ -113,7 +118,22 @@ if(duo)q('#target').parentElement.before(q('#error'));
 if(!blank&&!frames&&!duo&&!mosaic&&!type)zoom.after(q('#photoNote'));
 if(type)zoom.after(q('#single small'));
 aside.replaceChildren(tools,group,body);main.replaceChildren(top,stage,aside);
-switchTool(blank?4:type?1:0);
+switchTool(blank||type?1:0);
+// Keep the original array of template inputs stable for existing .koma projects.
+function pageInput(id,type){
+ const input=el('input','');input.hidden=true;input.type=type;input.id=id;
+ if(type==='color')input.value='#ffffff';
+ format.append(input);input.oninput=()=>window.KomaModel.repaint();return input
+}
+const alpha=q('#transparent')||pageInput('transparent','checkbox');
+const paper=q('#backdrop')||q('#paper')||pageInput('pageColor','color');
+paper.addEventListener('input',()=>alpha.checked=false,true);
+function restorePage(state){
+ if(blank)return;
+ alpha.checked=!!state.page?.[0];
+ if(state.page)paper.value=state.page[1];
+ else if(paper.id==='pageColor')paper.value='#ffffff'
+}
 function enlarge(){
  const large=main.classList.toggle('large');expand.replaceChildren(icon(large?'shrink':'expand'));
  expand.title=large?'Close enlarged preview':'Enlarge preview';expand.setAttribute('aria-label',expand.title);
@@ -161,7 +181,7 @@ for(const field of aside.querySelectorAll('input[type=file]')){
   finally{pendingPhotos--;queue()}
  }
 }
-hint(text,'Drag the lettering on the preview. For finer control, select a layer in Layers.');
+
 const undo=el('button','history'),redo=el('button','history redo');
 undo.append(icon('undo'));redo.append(icon('redo'));
 undo.title='Undo (Ctrl+Z)';redo.title='Redo (Ctrl+Shift+Z)';
@@ -178,6 +198,7 @@ function copy(value){
 }
 function snapshot(){
  const state={layers:copy(Layers.read()),data:copy(model.read()),inputs:controls.map(e=>e.type==='checkbox'?e.checked:e.value)};
+ if(!blank)state.page=[alpha.checked,paper.value];
  const key=JSON.stringify(state,(_,v)=>{
   if(v instanceof HTMLImageElement||(typeof ImageBitmap!=="undefined"&&v instanceof ImageBitmap)){
    if(!imageIds.has(v))imageIds.set(v,++serial);
@@ -284,7 +305,7 @@ function step(from,to){
   to.push(current);current=from.pop();
   const {state,context}=current;
   const resized=controls[0].value!==state.inputs[0],fontChanged=controls[1].value!==state.inputs[1];
-  controls.forEach((e,i)=>e[e.type==='checkbox'?'checked':'value']=state.inputs[i]);
+  controls.forEach((e,i)=>e[e.type==='checkbox'?'checked':'value']=state.inputs[i]);restorePage(state);
   if(resized)controls[0].onchange();
   model.restore(copy(state.data),context);Layers.restore(copy(state.layers),current.active);
   if(fontChanged)controls[1].dispatchEvent(new Event('change'));
@@ -327,7 +348,7 @@ projects=KomaFiles.init({
   if(state.inputs.length!==controls.length)throw Error('Different editor version');
   restoring=true;
   try{
-   controls.forEach((e,i)=>e[e.type==='checkbox'?'checked':'value']=state.inputs[i]);
+   controls.forEach((e,i)=>e[e.type==='checkbox'?'checked':'value']=state.inputs[i]);restorePage(state);
    if(controls[0].value)controls[0].onchange();
    model.restore(state.data,context);
    Layers.restore(state.layers,active);

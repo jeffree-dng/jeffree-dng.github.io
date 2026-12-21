@@ -97,7 +97,7 @@ function panel(i,x,y,w,h,base){
 }
 function draw(){
  const W=c.width/2,H=c.height/2,w=W/2-5,h=H*.407;
- g.setTransform(g.canvas.width/W,0,0,g.canvas.height/H,0,0);g.fillStyle='white';g.fillRect(0,0,W,H);boxes=[];
+ g.setTransform(g.canvas.width/W,0,0,g.canvas.height/H,0,0);g.clearRect(0,0,W,H);Layers.paper(g,W,H);boxes=[];
  const jobs={Photos:()=>{profiles.forEach((p,i)=>{
  tabs[i].style.setProperty('--dot',p.accent);
  let x=i*(w+10),y=i?0:h,ph=H-h,scale=Math.min(w/530,ph/770),dec=$('flowers').selectedIndex!==2;

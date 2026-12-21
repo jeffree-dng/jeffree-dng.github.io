@@ -23,7 +23,7 @@
  backdrop.oninput=()=>{clear.checked=false;repaint()};
  clear.onchange=repaint;
  function selection(layer){
-  const isText=layer&&!layer.photo;
+  const isText=layer&&!layer.photo&&!layer.shape;
   font.closest('label').hidden=!isText;
   document.querySelector('.fontImport').hidden=!isText||layer.locked;
   font.disabled=!!layer?.locked;
@@ -41,7 +41,7 @@
  };
  font.addEventListener('change',()=>{
   const layer=Layers.selected();
-  if(layer&&!layer.photo&&!layer.locked)layer.fixedFont=font.value
+  if(layer&&!layer.photo&&!layer.shape&&!layer.locked)layer.fixedFont=font.value
  });
  KomaFonts(repaint);
  document.addEventListener('DOMContentLoaded',()=>{
@@ -49,12 +49,12 @@
   options.id='canvasOptions';
   options.innerHTML='<button>Aspect ratio<span id="ratioValue"></span></button><button>Background<span><i id="bgChip"></i><span id="bgValue"></span></span></button>';
   $('layerTip').after(options);
-  $('stack').after($('extraProps'));
+
   $('backgroundOptions').querySelector('label').title='Choose PNG or WebP for transparent exports';
   const tab=n=>document.querySelector('[aria-controls=pane'+n+']').click();
   options.children[0].onclick=()=>tab(3);
   options.children[1].onclick=()=>{
-   tab(2);$('idol').open=true;
+   window.openPaint?.();$('idol').open=true;
    const target=$('idol').querySelector('.dest');
    target.value='#backdrop';target.dispatchEvent(new Event('change'))
   };

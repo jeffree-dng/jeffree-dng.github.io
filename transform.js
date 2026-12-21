@@ -7,7 +7,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
  const [border,corner,side,rotate]=root.children;
  let visible=false,gesture;
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
- const free=l=>l.custom&&!l.photo;
+ const free=l=>l.custom&&!l.photo&&!l.shape;
  const offset=(node,x,y,angle=0)=>{
   node.style.left=x+'px';node.style.top=y+'px';
   node.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
@@ -50,9 +50,10 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
    if(button.title!==label){button.title=label;button.setAttribute('aria-label',label)}
   }
   place(corner,-a,d,'Resize proportionally');
-  place(side,a,0,free(l)?'Adjust text wrap width':'Scale proportionally');
+  const vertical=free(l)&&l.vertical;
+  place(side,vertical?0:a,vertical?-d:0,l.shape?'Adjust element width':vertical?'Adjust column height':free(l)?'Adjust text wrap width':'Scale proportionally');
   place(rotate,0,d+(a<32?31:23),'Rotate layer');
-  side.style.cursor=free(l)&&Math.abs(sin)>.707?'ns-resize':'ew-resize'
+  side.style.cursor=(vertical?Math.abs(cos):Math.abs(sin))>.707?'ns-resize':'ew-resize'
  }
  function show(value=true){visible=value;render()}
  function contains(x,y,pad=0,l=selected()){
@@ -80,7 +81,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   const dx=e.clientX-x,dy=e.clientY-y;
   button.setPointerCapture(e.pointerId);
   gesture={id:e.pointerId,l,b,apply:l.begin?.(),mode:button.dataset.grip,startX:e.clientX,startY:e.clientY,
-   x,y,dx,dy,size:l.size??100,em:Math.min(r.width,r.height)*(l.size??100)/100,width:r.width*b.width};
+   x,y,dx,dy,size:l.size??100,em:Math.min(r.width,r.height)*(l.size??100)/100,width:l.vertical?r.height*b.height:r.width*b.width,stretch:l.stretch||1};
  }
  function change(e){
   const g=gesture;
@@ -96,10 +97,11 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
    const snap=Math.round(angle/(Math.PI/2))*Math.PI/2;
    if(!e.altKey&&Math.abs(angle-snap)<.045)angle=snap;
    l.angle=Math.atan2(Math.sin(angle),Math.cos(angle))
-  }else if(mode==='side'&&free(l)){
-   const delta=dx*Math.cos(b.angle)+dy*Math.sin(b.angle);
-   const reach=Math.max(20,Math.abs(g.dx*Math.cos(b.angle)+g.dy*Math.sin(b.angle)));
-   l.wrapEm=Math.max(.25,(g.width+delta*Math.max(2,g.width/reach))/g.em)
+  }else if(mode==='side'&&(free(l)||l.shape)){
+   const delta=l.vertical?dx*Math.sin(b.angle)-dy*Math.cos(b.angle):dx*Math.cos(b.angle)+dy*Math.sin(b.angle);
+   const reach=Math.max(20,Math.abs(l.vertical?g.dx*Math.sin(b.angle)-g.dy*Math.cos(b.angle):g.dx*Math.cos(b.angle)+g.dy*Math.sin(b.angle)));
+   if(l.shape)l.stretch=clamp(g.stretch+2*delta/g.em,.1,12);
+   else l.wrapEm=Math.max(.25,(g.width+delta*Math.max(2,g.width/reach))/g.em)
   }else{
    // Project onto the initial radius to avoid flipping when crossing the pivot.
    const radius2=Math.max(1,g.dx*g.dx+g.dy*g.dy);
@@ -123,9 +125,10 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   e.preventDefault();pivot(l,b);const apply=l.begin?.();
   const step=direction*(e.shiftKey?10:1);
   if(e.target===rotate)l.angle=b.angle+step*Math.PI/180;
+  else if(e.target===side&&l.shape)l.stretch=clamp((l.stretch||1)+step*.05,.1,12);
   else if(e.target===side&&free(l)){
    const size=Math.min(canvas.width,canvas.height)*l.size/100;
-   l.wrapEm=Math.max(.25,b.width*canvas.width/size+step*.25)
+   l.wrapEm=Math.max(.25,(l.vertical?b.height*canvas.height:b.width*canvas.width)/size+step*.25)
   }else resize(l,(l.size??100)+step,false);
   apply?.(l.size/100,l.angle);repaint();commit()
  });

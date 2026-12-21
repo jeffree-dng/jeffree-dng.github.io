@@ -1,0 +1,120 @@
+/* Tool rail, horizontal on phones. The palette stays available in all tabs. */
+.toolstrip{display:flex;flex:none;order:5;overflow:auto;scrollbar-width:none;border-top:1px solid var(--line);border-bottom:none;padding:0 4px env(safe-area-inset-bottom)}
+.toolstrip button.tool{flex:1 0 54px;min-height:58px;font-size:.73rem;gap:4px}
+.toolstrip button.tool[aria-controls=pane1]{order:0}
+.toolstrip button.tool[aria-controls=pane0]{order:1}
+.toolstrip button.tool[aria-controls=pane5]{order:2;flex-basis:66px}
+.toolstrip button.tool[aria-controls=pane4]{order:3}
+.toolstrip button.tool[aria-controls=pane6]{order:4;flex-basis:73px}
+.toolstrip button.tool[aria-controls=pane2]{order:5}
+.toolstrip button.tool[aria-controls=pane3]{order:6}
+.toolstrip .tool[aria-pressed=true]:after{top:0;bottom:auto}
+aside:has(:is(#pane4,#pane5,#pane6,#pane3):not([hidden])) .context{display:none}
+@media(min-width:920px) and (min-height:521px){
+ .workspace:not(.large){grid-template-columns:90px minmax(0,1fr) var(--side)}
+ .workspace:not(.large) .stage{grid-column:2;grid-row:2}
+ .workspace:not(.large) aside{grid-column:3;grid-row:2}
+ .toolstrip{position:fixed;inset:var(--bar) auto 0 0;width:90px;flex-direction:column;background:var(--panel);border:0;border-right:1px solid var(--line);gap:5px;padding:12px 7px;z-index:3}
+ .toolstrip button.tool[aria-controls]{min-height:68px;flex:0 0 68px;border-radius:11px;font-size:.79rem;gap:6px}
+ .toolstrip button.tool[aria-pressed=true]{background:var(--tint)}
+ .toolstrip .tool[aria-pressed=true]:after{display:none}
+ .toolstrip .icon{width:22px;height:22px}
+}
+.stage canvas.transparent,.pageButton.clearPage i,.pageSwatches .segments button:nth-child(3):before{background:repeating-conic-gradient(#ced3df 0 25%,#fff 0 50%) 0/18px 18px}
+.paintBar,.quickColors{display:flex;align-items:center}
+.paintBar{border-bottom:1px solid var(--line);height:49px;flex:none;padding:0 6px}
+.paintBar button{border:0;flex:none;background:none;min-height:42px;border-radius:9px;padding:4px}
+.paintBar .paintButton{color:var(--text);gap:7px;font-size:.79rem;padding:0 8px}
+.paintButton svg{color:var(--blue)}
+.paintButton span{max-width:78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quickColors{overflow-x:auto;scrollbar-width:none;padding:0 6px;flex:1;mask-image:linear-gradient(90deg,transparent,#000 7px,#000 calc(100% - 9px),transparent)}
+.paintBar .quickDot{width:35px}
+.quickDot:before,.pageButton i,.pageSwatches .segments button:before{content:"";background:var(--color);width:24px;height:24px;border-radius:50%;border:1px solid #ffffff38;flex:none}
+.paintBar button.quickDot[aria-pressed=true]:before{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #fff}
+.paintBar .pageButton{width:41px;margin-left:4px}
+.pageButton i{border-radius:5px;box-shadow:0 0 0 2px var(--panel),0 0 0 3px #7b8da9;width:21px;height:21px}
+.pageSwatches strong,.textBox strong,.canvasAlign strong,.templateHeading,.shapeHead strong{display:block;font-size:.91rem;font-weight:650;margin-bottom:7px}
+.pageSwatches .segments button:before{width:13px;height:13px;--color:#fff}
+.pageSwatches .segments button:nth-child(2):before{--color:black}
+.pageSwatches .segments button:nth-child(3){flex:1.5}
+.pageSwatches .segments button:nth-child(3):before,.pageButton.clearPage i{background-size:8px 8px}
+.pageSwatches small,.textBox small{margin-top:9px}
+.segments{display:flex;gap:4px;background:var(--page);padding:4px;border-radius:12px}
+.segments button{flex:1;min-height:38px;color:var(--soft);background:none;border:1px solid transparent;padding:6px 3px;font-size:.835rem;gap:6px;border-radius:8px}
+.segments button[aria-pressed=true]{background:var(--tint);color:var(--blue);border-color:#436299}
+.textBox strong,.textBox .line{margin-top:14px}
+#layerWords{min-height:62px}
+.templateHeading{padding-top:15px;border-top:1px solid var(--line);font-weight:680}
+#pane0 .freePhoto,#clearPortrait,.savedTemplates,.toText{width:100%}
+#pane0 .freePhoto{color:var(--blue);background:var(--tint);border:1px solid #496492}
+#pane0 .freeHint{margin-top:6px}
+#pane1 #addLetter{flex:1.35}
+.templateLinks{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.templateLinks a{display:flex;flex-direction:column;background:var(--field);padding:15px 5px;min-height:90px}
+.templateLinks a .icon{width:27px;height:27px;color:var(--blue)}
+.shapeHead,.elementFocus,.stackTitle{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.shapeHead strong{margin:0}
+.shapeHead button{border:none;min-height:38px;font-size:.81rem;padding:6px;color:var(--blue);background:none}
+.shapeSearch{padding:11px 15px;background:#0c1019}
+.shapeCatalog section+section{margin-top:16px}
+.shapeHead{min-height:38px}
+.shapeList{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 32px)/5.35);overflow-x:auto;gap:8px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;padding-bottom:5px}
+.shapeList.all{grid-template-columns:repeat(5,1fr);grid-auto-flow:row}
+.shapeList button{padding:5px 1px;border-radius:9px;background:#1a202d;border-color:transparent;min-width:0;aspect-ratio:1}
+.shapeList button.lastShape,.shapeList button:focus-visible{background:var(--tint);border-color:#739fea}
+.shapeList canvas{width:100%;height:auto}
+.elementFocus{font-size:.9rem}
+.elementFocus button{min-height:38px;padding:5px 12px}
+.positions{padding:0;border-bottom:1px solid var(--line);background:none;border-radius:0}
+.positions button,.positions button[aria-pressed=true]{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding-bottom:11px;font-size:.92rem}
+.positions button[aria-pressed=true]{border-color:var(--blue)}
+.stackTitle .segments{flex:1}
+.stackTitle .segments button:last-child{flex:1.7}
+.stackTitle #multiSelect{font-size:.8rem;padding:6px 8px}
+#stack{margin-top:12px}
+#stack .layerRow{grid-template-columns:32px 44px minmax(0,1fr) 41px 41px;align-items:center;min-height:54px}
+#stack .layerRow>*{grid-row:1}
+#stack .layerRow button:first-child{grid-column:3;padding-left:7px}
+#stack .layerRow button:nth-child(2){grid-column:4}
+#stack .layerRow button:nth-child(3){grid-column:5}
+.layerMini{grid-column:2;width:44px;height:36px;border-radius:6px;cursor:pointer;background:#7f8ba1}
+.layerGrip{grid-column:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.layerGrip:before{content:"";width:14px;height:21px;background:radial-gradient(circle,#9badcd 1.4px,transparent 1.65px) 0 0/7px 7px}
+.layerRow.dragging{opacity:.58}
+.layerRow.dropAbove{box-shadow:0 -3px var(--blue)}
+.layerRow.dropBelow{box-shadow:0 3px var(--blue)}
+.selectionLabel{color:var(--blue);font-weight:650;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.canvasAlign,.arrangeView #extraProps,.commonActions>*+*,#extraProps>*+*{margin-top:14px}
+.canvasAlign>.line+.line{margin-top:7px}
+.commonActions .line button{font-size:.81rem}
+#pane4 .commonActions #delLayer{color:#ffacbc;border-color:#784756}
+#pane4 .commonActions #layerTip{display:block}
+input[type=range]{touch-action:none;min-height:42px}
+@media(max-width:380px){
+ .segments button{font-size:.78rem}
+ .stackTitle #multiSelect{font-size:.76rem}
+ .pageSwatches .segments button{gap:4px}
+}
+@media(max-height:520px){
+ .toolstrip button.tool{min-height:40px}
+ .paintBar{height:42px}
+ .workspace.typing .paintBar{display:none}
+}
+
+
+.pageHead,div.templateHeading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pageHead strong{margin-bottom:0}
+.pageHead button,.templateHeading button{background:none;color:var(--blue);border:0;min-height:39px;padding:3px 4px;font-size:.84rem}
+div.templateHeading{padding-top:8px}
+.fieldChoices{display:grid;gap:6px;max-height:210px;overflow:auto}
+.fieldChoices button{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;font-weight:500}
+.paintButton svg{color:var(--blue)}
+.paintButton:after{content:"";width:10px;height:10px;background:var(--current);border:1px solid #a3acc0;border-radius:50%}
+@media(min-width:355px) and (max-width:919px),(max-height:520px){
+ .toolstrip{padding-inline:0}
+ .toolstrip button.tool[aria-controls]{flex:1 0 43px;font-size:clamp(10px,2.92vw,12px)}
+ .toolstrip button.tool[aria-controls=pane5]{flex-basis:58px}
+ .toolstrip button.tool[aria-controls=pane6]{flex-basis:60px}
+ .toolstrip button.tool[aria-controls=pane3]{flex-basis:40px}
+}
+

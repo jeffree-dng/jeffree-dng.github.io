@@ -49,15 +49,25 @@ function crop(i){
 }
 function draw(exporting=false,details){
  const g=ctx,scale=canvas.width/W,ink=home?(diamond?'#101010':'#ffffff'):$('ink').value,paper=home?'#ffffff':$('paper').value,gap=home?(diamond?18:6):+$('gap').value,family=home?'Arial,sans-serif':$('font').value,m=home?1:$('size').value/100;
- g.textBaseline="alphabetic";g.setTransform(scale,0,0,canvas.height/H,0,0);g.fillStyle=paper;g.fillRect(0,0,W,H);
- const jobs={Photos:()=>{regions.forEach((poly,i)=>{
+ g.textBaseline="alphabetic";g.setTransform(scale,0,0,canvas.height/H,0,0);g.clearRect(0,0,W,H);if(home){g.fillStyle=paper;g.fillRect(0,0,W,H)}else Layers.paper(g,W,H,paper);
+ function paintTiles(g){regions.forEach((poly,i)=>{
  poly=mapped(poly);let p=path(poly),[x,y,w,h]=bounds(poly),src=details?.get(i)||crop(i);g.save();g.clip(p);
  if(src)g.drawImage(src.img,...src.args);
  else if(!exporting&&!home){g.fillStyle=i%2?'#c5ced9':'#dce3ed';g.fillRect(x,y,w,h);g.fillStyle='#233652';g.font='bold 32px Arial';g.textAlign='center';g.fillText(i+1,x+w*(x+w>=W?.32:.5),y+h*(y===0?.32:y+h>=H?.75:.55))}
  if(!diamond&&photos[i].caption){g.fillStyle=paper;g.fillRect(x,y+h-24,w,24);g.fillStyle=ink;g.fillRect(x,y+h-24,w,24);g.fillStyle=home?'#203658':$('box').value;g.font='bold 13px '+family;const args=[photos[i].caption,x+5,y+h-9,w-10];if(home)g.fillText(...args);else Layers.paintEffect(g,Layers.read().find(l=>l.name==='Text template'),()=>g.fillText(...args),()=>g.strokeText(...args))}
- if(gap){g.lineWidth=gap;g.strokeStyle=paper;g.stroke(p)}
+ if(gap){g.lineWidth=gap;if(!home&&$('transparent')?.checked)g.globalCompositeOperation='destination-out';g.strokeStyle=paper;g.stroke(p)}
  g.restore()
  });
+ }
+ const jobs={Photos:()=>{
+  // Punch gutters out of the photo layer alone when artwork sits behind it.
+  if(!home&&gap&&$('transparent')?.checked&&Layers.read()[0]?.name!=='Photos'){
+   const buffer=document.createElement('canvas');
+   buffer.width=g.canvas.width;buffer.height=g.canvas.height;
+   const tiles=buffer.getContext('2d');tiles.setTransform(g.getTransform());
+   paintTiles(tiles);g.save();g.resetTransform();g.drawImage(buffer,0,0);g.restore();
+   buffer.width=buffer.height=0
+  }else paintTiles(g)
  }};jobs['Text template']=()=>{if(!diamond){g.fillStyle=home?'#203658':$('box').value;let [x,y,w,h]=bounds(mapped(rect(188,316,360,466)));g.fillRect(x+gap/2,y+gap/2,w-gap,h-gap)}
  g.fillStyle=ink;g.textAlign='left';g.textBaseline='top';
  function block(t,x,y,w,h,size,weight){

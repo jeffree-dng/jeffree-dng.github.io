@@ -57,7 +57,7 @@
  heading.id='letterHeading';dialog.setAttribute('aria-labelledby',heading.id);
  const head=make('div','letterHead'),body=make('div','letterPicker');
  head.append(heading,close);dialog.append(head,body);document.body.append(dialog);
- const selected=()=>Layers.selected(),isText=l=>l&&!l.photo&&l.name!=='Photos';
+ const selected=()=>Layers.selected(),isText=l=>l&&!l.photo&&!l.shape&&l.name!=='Photos';
  const add=make('button','addLetter','Add styled text');add.id='addLetter';
  add.prepend(KomaIcon('style'));layers.firstElementChild.after(add);
  const panel=make('div','letterPanel');style.prepend(panel);
@@ -94,7 +94,7 @@
    layer.lettering=recipe;
    Layers.choose(layer.name);Layers.refresh()
   }else{
-   const text=word||item.text,board=document.querySelector('.stage canvas');
+   const text=word||'new text',board=document.querySelector('.stage canvas');
    const units=Math.max(1,Lettering.span(text,'700 160px '+item.font,recipe)/160+.42);
    const size=Math.round(10*Math.max(1,Math.min(35,board.width/Math.min(board.width,board.height)*79/units)))/10;
    Layers.add({text,size,fixedFont:item.font,lettering:recipe})
@@ -198,7 +198,7 @@
   let value='';try{value=decodeURIComponent(location.hash.slice(1)).slice(0,60)}catch{}
   history.replaceState(history.state,'',location.pathname);
   $('aspect').value='16:9';$('aspect').onchange();
-  switchTo(item,value);
+  switchTo(item,value||item.text);
   $('projectName').value=item.label;$('projectName').oninput()
  }
 })();

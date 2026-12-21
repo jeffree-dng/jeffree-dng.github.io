@@ -1,6 +1,7 @@
 /* Common outline icons, with visible or accessible text on each control. */
 window.KomaIcon = (() => {
  const paths = {
+  elements:'M7 2 2 10h10ZM21 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 14h7v7H3ZM17 13l5 4-5 5-5-5Z',
   home:'M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
   align:'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM9 3v18M15 3v18M3 9h18M3 15h18',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -32,3 +33,4 @@ window.KomaIcon = (() => {
   p.setAttribute('d',paths[name]);svg.append(p);return svg
  }
 })();
+

@@ -7,6 +7,7 @@ const ikiColors=[["Midori", "4bab80"], ["Shion", "b3b5bb"], ["Aurora", "e16996"]
 const root=document.querySelector('#idol'),q=s=>root.querySelector(s);
 const choices=window.KomaModel?.blank?[]:document.querySelector("#accent")?[["Panel","#accent"],["Lettering","#letter"]]:document.querySelector("#reverse")?[["Text","#ink"],["Blocks","#box"],["Reverse text","#reverse"],["Paper","#paper"]]:document.querySelector('#paper')?[['Paper','#paper'],['Text','#ink'],...document.querySelector('#boxlabel').hidden?[]:[['Text box','#box']]]:document.querySelector('#tint')?[['Accent','#tint'],['Q&A text','#qaInk']]:[['Selected text group','#style input[type=color]'],['All text','#color']];
 if(document.querySelector('#backdrop'))choices.push(['Background','#backdrop']);
+if(document.querySelector('#pageColor'))choices.push(['Background','#pageColor']);
 root.innerHTML=`<summary>Color palettes</summary>
 <div class="paletteTabs"><button type="button">Hatsuboshi Palette</button><button type="button">Ikizuraibu Palette</button></div>
 <div class="pick"><label>Apply to<select class="dest"></select></label><label>Shade<select class="tone"><option>Light</option><option>Deep</option></select></label></div>
@@ -53,7 +54,7 @@ function syncEffects(){
  message.hidden=!message.textContent;
  panel.querySelector('fieldset').disabled=l.locked||unavailable;
  panel.querySelector('#fxResult').textContent='';
- panel.querySelector('#allEffects').hidden=unavailable||!!l.photo;
+ panel.querySelector('#allEffects').hidden=unavailable||!!l.photo||!!l.shape;
  const f=Layers.effects(l);
  for(const e of panel.querySelectorAll('[data-fx]')){
   const key=e.dataset.fx;
@@ -69,8 +70,8 @@ function syncEffects(){
 }
 panel.querySelector('#allEffects').onclick=()=>{
  const source=Layers.selected();if(!source)return;
- if(source.locked||source.photo||source.name==='Photos')return;
- const text=Layers.read().filter(l=>l.name!=='Photos'&&!l.photo);
+ if(source.locked||source.photo||source.shape||source.name==='Photos')return;
+ const text=Layers.read().filter(l=>l.name!=='Photos'&&!l.photo&&!l.shape);
  const unlocked=text.filter(l=>!l.locked),skipped=text.length-unlocked.length;
  const settings=Layers.effects(source);
  for(const l of unlocked)l.fx={...settings};
@@ -95,6 +96,7 @@ function status(force=false){
  const channels=window.letterChannels?.(layer?.lettering?.id)||'';
  effectColors.forEach((o,i)=>{o.disabled=o.hidden=!channels.includes(i)});
  if(channel()>=0&&effectColors[channel()].hidden)to.selectedIndex=0;
+ extra.textContent=layer?.shape?'Element':'Added text';
  extra.disabled=extra.hidden=!layer?.custom||!!layer.photo||!!channels;
  if(channels&&(to.value==='extra'||force===true))to.value='letter'+channels[0];
  if(force===true&&!extra.hidden)to.value='extra';
@@ -107,6 +109,7 @@ function status(force=false){
  const locked=added?layer.locked:input.disabled;
  for(const b of chips.children){let on=b.dataset.hex===value;b.setAttribute('aria-pressed',String(on));b.disabled=locked;if(on)name=b.textContent}
  picker.disabled=hex.disabled=q('#useHex').disabled=locked;
+ window.paintStatus?.(to,value,locked);
  picker.value=value;
  if(force===true||hex.dataset.last!==value)hex.value=value.toUpperCase();
  hex.dataset.last=value;
@@ -155,7 +158,7 @@ function render(){
  b.type='button';b.textContent=row[0];b.dataset.hex=color;b.title=row[0]+' '+color.toUpperCase();b.style.setProperty('--paint',color);
  b.onclick=()=>apply(color);chips.append(b)
  }
- status()
+ window.renderBar?.();status()
 }
 tone.onchange=render;to.onchange=()=>{hex.dataset.last='';status()};root.ontoggle=()=>status();
 document.addEventListener('input',e=>{if(e.target.type==='color')status()});
