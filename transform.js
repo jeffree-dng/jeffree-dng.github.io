@@ -1,11 +1,25 @@
 // The overlay uses the same local rectangle and pivot as the artwork.
-window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
+window.KomaTransform=function(canvas,selected,boxes,repaint,commit,remove){
  const root=document.createElement('div');
  root.className='transformBox';root.hidden=true;
  root.innerHTML='<div class="transformBorder"></div><button type="button" data-grip="scale"></button><button type="button" data-grip="side"></button><button type="button" data-grip="bottom"></button><button type="button" data-grip="rotate"><svg width="24" height="14" viewBox="0 0 28 14" aria-hidden="true"><path d="M3 4 Q14 16 25 4" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round"/></svg></button><output hidden></output>';
  canvas.parentElement.append(root);
  const [border,corner,side,bottom,rotate,degrees]=root.children;
- let visible=false,gesture;
+ const trash=document.createElement('button');
+ trash.type='button';trash.className='deleteSelection';
+ trash.innerHTML='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7"/></svg>';
+ root.append(trash);
+ let visible=false,gesture,pressed;
+ trash.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  pressed={l:selected(),x:e.clientX,y:e.clientY}
+ };
+ trash.onpointercancel=()=>{pressed=null};
+ trash.onclick=e=>{
+  if(root.hidden||gesture)return;
+  if(e.detail&&(!pressed||pressed.l!==selected()||Math.hypot(pressed.x-e.clientX,pressed.y-e.clientY)>9))return;
+  pressed=null;remove()
+ };
  const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
  const free=l=>l.custom&&!l.photo&&!l.shape;
  const turn=Math.PI/4,rad=Math.PI/180;
@@ -17,7 +31,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
   const l=selected(),b=boxes.get(l);
   root.hidden=!visible||!b||l.locked||l.hidden;
   if(root.hidden)return;
-  const {width:w,height:h}=canvas.getBoundingClientRect();
+  const rect=canvas.getBoundingClientRect(),{width:w,height:h}=rect;
   if(!w||!h)return;
   const x=b.cx*w,y=b.cy*h,cos=Math.cos(b.angle),sin=Math.sin(b.angle);
   const a=b.width*w/2,d=b.height*h/2;
@@ -41,6 +55,18 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
    place(bottom,0,d,'Stretch image height');
    place(rotate,-a-10,d+10,'Rotate layer',Math.PI/4)
   }else place(rotate,0,d+20,'Rotate layer');
+  // Follow the local top edge but keep the bin upright. Leave room for
+  // the vertical wrapping grip and switch corners when near a stage edge.
+  const stage=canvas.closest('.stage').getBoundingClientRect();
+  const label=l.multi?'Delete selected layers':l.photo?'Delete image':l.shape?'Delete element':'Delete text';
+  trash.title=label;trash.setAttribute('aria-label',label);
+  const gap=vertical&&a<36?40:23;
+  const candidates=[[a,-d-gap],[-a,-d-gap],[a+gap,-d],[-a-gap,-d]];
+  if(d>=42&&a>=22)candidates.push([a-18,-d+18],[-a+18,-d+18]);
+  const points=candidates.map(([u,v])=>[x+u*cos-v*sin,y+u*sin+v*cos]);
+  const [tx,ty]=points.find(([i,j])=>i+rect.left>=stage.left+17&&i+rect.left<=stage.right-17&&
+   j+rect.top>=stage.top+17&&j+rect.top<=stage.bottom-17)||points[0];
+  offset(trash,tx,ty);
   const sideways=Math.abs(sin)>.707;
   side.style.cursor=!!vertical!==sideways?'ns-resize':'ew-resize';
   bottom.style.cursor=sideways?'ew-resize':'ns-resize';
@@ -135,6 +161,7 @@ window.KomaTransform=function(canvas,selected,boxes,repaint,commit){
  root.addEventListener('pointermove',change);
  for(const event of ['pointerup','pointercancel','lostpointercapture'])root.addEventListener(event,finish);
  root.addEventListener('keydown',e=>{
+  if(e.target===trash)return;
   const l=selected(),b=boxes.get(l);
   if(!b||l.locked||l.hidden||gesture)return;
   const direction={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];

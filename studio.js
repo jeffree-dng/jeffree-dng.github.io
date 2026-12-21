@@ -16,24 +16,51 @@ top.append(type?q('#back'):home,title,expand,save);
 const artboard=el('div','artboard');artboard.append(canvas);stage.append(artboard);
 if(!type)q('header')?.remove();
 main.classList.add('workspace');
+// Keep the project stack separate from the scrollable editing tools.
+const toolButtons=[];
+let previousTool=0,previousScroll=0;
 const panes=['Photos','Text','Style','Size','Layers','Elements','Templates'].map((name,i)=>{
  const panel=el('div','pane'),b=el('button','tool',name);
  b.prepend(icon(i===5?'elements':i===6?'grid':name.toLowerCase()));
  panel.id='pane'+i;b.setAttribute('aria-controls',panel.id);
- b.onclick=()=>switchTool(i);tools.append(b);body.append(panel);return panel
+ toolButtons.push(b);
+ if(i===4){
+  b.className='layerToggle';b.title=name;b.setAttribute('aria-label',name);
+  b.replaceChildren(icon('layers'));stage.append(b);
+  panel.setAttribute('role','region');panel.setAttribute('aria-label','Project layers');
+  b.onclick=()=>{
+   if(main.classList.contains('large')){enlarge();switchTool(4)}
+   else if(!panel.hidden)closeLayers();
+   else switchTool(4)
+  }
+ }else{b.onclick=()=>switchTool(i);tools.append(b)}
+ body.append(panel);return panel
 });
 tools.setAttribute('role','group');tools.setAttribute('aria-label','Editor tools');
 const [photos,text,style,format]=panes;
 main.dataset.view=blank?'blank':type?'type':duo?'duo':frames?'frames':mosaic?'collage':'portrait';
 function switchTool(i){
- panes.forEach((p,n)=>{p.hidden=i!==n;tools.children[n].setAttribute('aria-pressed',i===n)});
+ if(i===4&&panes[4].hidden){
+  previousTool=panes.findIndex(p=>!p.hidden);previousScroll=body.scrollTop
+ }
+ panes.forEach((p,n)=>{
+  p.hidden=i!==n;toolButtons[n].setAttribute(n===4?'aria-expanded':'aria-pressed',i===n)
+ });
  body.scrollTop=0;
- const b=tools.children[i];
+ if(i===4){window.openLayerList?.();return}
+ const b=toolButtons[i];
  if(tools.clientWidth&&tools.scrollWidth>tools.clientWidth){
   const rect=b.getBoundingClientRect(),bar=tools.getBoundingClientRect();
   if(rect.left<bar.left||rect.right>bar.right)tools.scrollLeft+=rect.left-bar.left-(bar.width-rect.width)/2
  }
 }
+function closeLayers(){
+ switchTool(previousTool);body.scrollTop=previousScroll;
+ toolButtons[4].focus({preventScroll:true})
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!main.hidden&&!panes[4].hidden&&!main.classList.contains('large')&&!document.querySelector('dialog[open]'))closeLayers()
+});
 const group=el('div','context');
 function moveRange(to,first,last){
  const list=[];for(let n=first;n;n=n.nextElementSibling){list.push(n);if(n===last)break}

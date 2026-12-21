@@ -32,7 +32,7 @@ window.KomaViewport=function(stage,board,canvas){
  minus.onclick=()=>zoom(1/1.4);plus.onclick=()=>zoom(1.4);fit.onclick=()=>zoom(1/scale);
  hand.onclick=()=>{panning=!panning;paint()};
  stage.addEventListener('wheel',e=>{
-  if(e.target.closest('.viewTools'))return;
+  if(e.target.closest('.viewTools,.layerToggle'))return;
   e.preventDefault();zoom(Math.exp(-e.deltaY*.002),point(e))
  },{passive:false});
  function pose(){
@@ -45,7 +45,7 @@ window.KomaViewport=function(stage,board,canvas){
   if(target.hasPointerCapture(id))target.releasePointerCapture(id)
  }
  stage.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.viewTools')||e.button!==0)return;
+  if(e.target.closest('.viewTools,.layerToggle')||e.button!==0)return;
   const [x,y]=point(e);
   pointers.set(e.pointerId,{x,y,target:e.target});
   if(!panning&&pointers.size===1&&!consuming)return;

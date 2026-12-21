@@ -37,7 +37,10 @@ ${section('shadow','Shadow',[['blur','Blur',0,50],['strength','Opacity',0,100],[
 ${section('stroke','Stroke',[['width','Width',1,20]])}<button type="button" id="allEffects">Apply to all text</button>
 <div id="fxResult" role="status"></div></fieldset>`;
 const layerSelect=panel.querySelector('select');
-layerSelect.onchange=()=>Layers.choose(layerSelect.value);
+layerSelect.onchange=()=>{
+ Layers.choose(layerSelect.value);
+ if(Layers.selected()?.photo)document.querySelector('[aria-controls=pane0]').click()
+};
 function syncEffects(){
  const l=Layers.selected(),unavailable=!l||l.name==='Photos';
  panel.hidden=!l;
@@ -88,7 +91,9 @@ panel.addEventListener('input',e=>{
  updateFX({[key]:el.type==='checkbox'?el.checked:+el.value})
 });
 for(const b of panel.querySelectorAll('[data-color]'))b.onclick=()=>{
- to.value=b.dataset.color;for(let p=root;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;hex.dataset.last='';status();root.scrollIntoView({block:'nearest'})
+ to.value=b.dataset.color;hex.dataset.last='';
+ if(root.closest('[hidden]'))window.openPaint?.();
+ root.open=true;status();root.scrollIntoView({block:'nearest'})
 };
 syncEffects();
 function status(force=false){

@@ -417,7 +417,7 @@ window.Layers=(()=>{
   const i=list.indexOf(l);
   $('raise').disabled=l.locked||i===list.length-1||list[i+1]?.locked;
   $('lower').disabled=l.locked||!i||list[i-1]?.locked;
-  $('editEffects').hidden=l.name==='Photos';
+  $('editEffects').hidden=l.name==='Photos'||!!l.photo;
   $('origin').disabled=l.locked||l.name==='Photos';
   $('delLayer').hidden=!l.custom&&!l.source;
   $('extraProps').hidden=l.name==='Photos';
@@ -467,6 +467,7 @@ window.Layers=(()=>{
   }
   const photo=locked('Photos');
   document.querySelectorAll('#pane0 input:not(#layerFile),#pane0 button:not(#addImage),#pane0 select').forEach(e=>{
+   if(e.closest('.imageOptions'))return;
    if(photo&&!e.disabled){e.disabled=true;e.dataset.photoLock='yes'}
    else if(!photo&&e.dataset.photoLock){e.disabled=false;delete e.dataset.photoLock}
   });
@@ -505,7 +506,15 @@ window.Layers=(()=>{
    </fieldset>
    <button id="delLayer">Delete layer</button>`;
   layerActions();
-  controls=KomaTransform(c,target,boxes,()=>{syncSize();model.repaint()},edited);
+  function removeSelection(notify=true){
+   const removed=new Set(members());
+   if(!removed.size||[...removed].some(l=>l.locked||l.name==='Photos'))return;
+   drag=null;alignment.reset();controls.show(false);
+   list=list.filter(l=>!removed.has(l));
+   focus(list.at(-1));update();
+   if(notify)toast?.((removed.size===1?'Layer':removed.size+' layers')+' removed. Tap Undo to restore.',true)
+  }
+  controls=KomaTransform(c,target,boxes,()=>{syncSize();model.repaint()},edited,removeSelection);
   $('addText').onclick=()=>{add({text:'new text'});$('layerWords').select()};
   let replace;
   $('replaceLayer').onclick=()=>{replace=selected();$('layerFile').click()};
@@ -515,9 +524,9 @@ window.Layers=(()=>{
    let url=URL.createObjectURL(file),img=new Image();img.src=url;
    try{await img.decode();KomaFiles.track(img,file);
     if(replace&&list.includes(replace)&&!replace.locked){replace.photo=img;update()}
-    else add({photo:img,size:50})}catch{$('layerTip').textContent='Try a JPG or PNG.'}finally{URL.revokeObjectURL(url)}
+    else add({photo:img,size:50})}catch{toast?.('Try a JPG or PNG.',true)}finally{URL.revokeObjectURL(url)}
   };
-  $('delLayer').onclick=()=>{list.splice(list.indexOf(selected()),1);focus(list.at(-1));update()};
+  $('delLayer').onclick=()=>removeSelection(false);
   for(const [id,d] of [['raise',1],['lower',-1]])$(id).onclick=()=>{
    let i=list.indexOf(selected());[list[i],list[i+d]]=[list[i+d],list[i]];update()
   };
@@ -590,13 +599,7 @@ window.Layers=(()=>{
    }else{l.x=dx;l.y=dy}
    model.repaint();
    // Test the selection as a unit. A partially visible group stays intact.
-   if(outside(boxes.get(l))){
-    const removed=new Set(drag.poses.map(p=>p.layer));
-    drag=null;alignment.reset();controls.show(false);
-    list=list.filter(layer=>!removed.has(layer));
-    focus(list.at(-1));update();
-    toast?.((removed.size===1?'Layer':removed.size+' layers')+' removed. Tap Undo to restore.',true)
-   }
+   if(outside(boxes.get(l)))removeSelection()
   },true);
   function finish(e){
    if(!drag||(e&&e.pointerId!==drag.id))return;

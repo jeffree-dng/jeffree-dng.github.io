@@ -7,7 +7,7 @@
  const dispatch=(n,key)=>n.dispatchEvent(new Event(key,{bubbles:true}));
  const body=q('.toolbody'),stack=$('stack');
  const [photo,text,,format,layers,shapes,templates]=Array.from(body.querySelectorAll('.pane'));
- const show=i=>q('.tool[aria-controls=pane'+i+']').click();
+ const show=i=>{if(i!==4||layers.hidden)q('[aria-controls=pane'+i+']').click()};
  function segment(name,labels,onChange){
   const row=el('div','segments');
   row.setAttribute('role','group');row.setAttribute('aria-label',name);
@@ -75,7 +75,43 @@
   $('addText').classList.add('primary')
  }
  $('addImage').classList.add('freePhoto');
- photo.prepend($('addImage'),el('small','freeHint','Drag the corner to resize. Drag the right or bottom dot to stretch the image.'));
+ const imageOptions=el('section','imageOptions'),photoTools=el('div','photoTools');
+ const imageHead=el('div','imageHead'),imageName=el('label','','Image layer');
+ const imagePick=el('select');imagePick.id='imagePick';imageName.htmlFor=imagePick.id;
+ imagePick.onchange=()=>{if(imagePick.value)Layers.choose(imagePick.value)};
+ imageHead.append(imagePick,$('replaceLayer'));
+ imageOptions.append(imageName,imageHead,photoTools);
+ const hint=el('small','freeHint','Drag the corner to resize. Drag the right or bottom dot to stretch the image.');
+ photo.prepend($('addImage'),imageOptions,hint);
+ // Keep one set of property and effect inputs for previews, undo and saved projects.
+ const props=$('extraProps'),effects=$('effects'),styleSlot=document.createComment('Layer effects');
+ effects.before(styleSlot);
+ const imageEdit=btn('Edit image',()=>show(0),'imageEdit');
+ imageEdit.prepend(KomaIcon('photos'));
+ let textEffectsOpen=false,imageEffectsOpen=true;
+ function syncImageTools(l,many){
+  const image=!!l?.photo&&!many;
+  const images=Layers.read().filter(item=>item.photo&&!item.group);
+  imageOptions.hidden=!images.length;
+  photoTools.hidden=!image;
+  hint.hidden=image;
+  imageEdit.hidden=!image;
+  imagePick.replaceChildren(...images.map(item=>new Option(item.name,item.name)));
+  if(!image)imagePick.prepend(new Option('Select an image…',''));
+  imagePick.value=image?l.name:'';
+  if(image&&props.parentElement!==photoTools){
+   textEffectsOpen=effects.open;
+   photoTools.append(props,effects);
+   effects.open=imageEffectsOpen
+  }else if(!image&&props.parentElement===photoTools){
+   imageEffectsOpen=effects.open;
+   details.insertBefore(props,$('editEffects'));
+   styleSlot.after(effects);
+   effects.open=textEffectsOpen
+  }
+  $('editEffects').hidden=image;
+  effects.querySelector('select').parentElement.hidden=image
+ }
  addRow.append($('addLetter'));text.prepend(addRow,editor);
  const direction=segment('Writing direction',['Horizontal','Vertical'],i=>{
   const l=Layers.selected();
@@ -155,6 +191,7 @@
  let previous;
  window.syncTools=many=>{
   const l=Layers.selected(),vertical=!!l?.vertical,box=isBox(l)&&!many;
+  syncImageTools(l,many);
   editor.hidden=!box;intro.hidden=box;toText.hidden=!box;
   editor.disabled=toText.disabled=!!(l?.locked||l?.hidden);
   if(box){
@@ -254,11 +291,15 @@
   });
   arrange.append(row)
  }
+ const close=btn('',()=>q('.layerToggle').click(),'closeLayers');
+ close.append(KomaIcon('close'));close.setAttribute('aria-label','Close layers');close.title='Close layers';
+ const layerHead=el('div','layerHead');layerHead.append(switcher,close);
  const above=el('div','stackTitle');above.append(filter,$('multiSelect'));
  list.append(above,stack);details.append(focusLayer,arrange,$('extraProps'),$('editEffects'));
  const common=el('div','commonActions');
  common.append($('raise').parentElement,toText,actions,$('delLayer'),$('layerTip'));
- layers.prepend(switcher,list,details,common);
+ layers.prepend(layerHead,imageEdit,list,details,common);
+ window.openLayerList=()=>{filter.set(0);setPanel(0)};
  function setPanel(i){
   switcher.set(i);list.hidden=!!i;details.hidden=!i;body.scrollTop=0;
   if(!i)window.refreshStack()

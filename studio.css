@@ -248,7 +248,7 @@ label[data-value]:after{content:attr(data-value);color:var(--blue);position:abso
 .transformBox.imageGrips button[data-grip=rotate]::after{clip-path:inset(8px 0 0 0)}
 .transformBox output{position:absolute;background:#10182ce6;border-radius:7px;color:white;font:600 14px/1.4 system-ui;padding:4px 10px;font-variant-numeric:tabular-nums}
 .transformBox button[data-grip=rotate]:active{cursor:grabbing}
-.transformBox button:not([data-grip=rotate])::before{
+.transformBox button[data-grip]:not([data-grip=rotate])::before{
  content:"";width:10px;height:10px;background:white;border-radius:50%;box-shadow:0 0 0 1px #17203940
 }
 .transformBox button[data-grip=scale]::before{width:14px;height:14px}
@@ -260,3 +260,11 @@ label[data-value]:after{content:attr(data-value);color:var(--blue);position:abso
 #extraProps .layerReset button{flex:1}
 
 .stage .toast{position:absolute;top:10px;bottom:auto;padding:7px 12px;font-size:.8125rem;border-radius:8px;max-width:95%;white-space:normal;text-align:center;width:max-content}
+
+.transformBox .deleteSelection{
+ position:absolute;pointer-events:auto;touch-action:manipulation;
+ width:42px;height:42px;min-height:0;border:none;border-radius:50%;padding:0;
+ background:transparent;color:#283143;filter:drop-shadow(0 1px 3px #0b193550)
+}
+.transformBox .deleteSelection .icon{width:31px;height:31px;padding:6px;border:1px solid #14213e36;border-radius:50%;background:#fff}
+.transformBox .deleteSelection:is(:hover,:focus-visible,:active) .icon{color:#be2443;background:#fff1f4;border-color:#fcbbca}

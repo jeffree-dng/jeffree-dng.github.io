@@ -4,7 +4,6 @@
 .toolstrip button.tool[aria-controls=pane1]{order:0}
 .toolstrip button.tool[aria-controls=pane0]{order:1}
 .toolstrip button.tool[aria-controls=pane5]{order:2;flex-basis:66px}
-.toolstrip button.tool[aria-controls=pane4]{order:3}
 .toolstrip button.tool[aria-controls=pane6]{order:4;flex-basis:73px}
 .toolstrip button.tool[aria-controls=pane2]{order:5}
 .toolstrip button.tool[aria-controls=pane3]{order:6}
@@ -127,3 +126,37 @@ div.templateHeading{padding-top:8px}
 .spacingRow label{grid-column:1/-1}
 .spacingRow button{min-height:38px;padding:0;font-size:1.125rem}
 .spacingRow input{margin:0}
+
+/* Layers has a persistent control on the stage, opposite the zoom controls. */
+.stage .layerToggle{
+ position:absolute;right:10px;bottom:9px;width:42px;height:42px;min-height:42px;padding:0;
+ border-radius:11px;border:1px solid #ffffff30;background:#101623f2;color:var(--text);
+ box-shadow:0 2px 8px #0003;touch-action:manipulation
+}
+.stage .layerToggle .icon{width:22px;height:22px}
+.stage .layerToggle[aria-expanded=true]{background:var(--blue);color:var(--blue-ink);border-color:#c6daff}
+.layerHead,.imageHead{display:flex;align-items:center;gap:10px}
+.layerHead .positions{flex:1}
+.closeLayers{min-height:38px;width:38px;padding:0;flex:none;color:var(--soft)}
+.imageEdit{width:100%;color:var(--blue);min-height:40px}
+.imageOptions:not([hidden])+.freeHint{margin-bottom:10px}
+.imageOptions .imageHead{margin-top:6px}
+.imageHead select{flex:1}
+.imageHead button{flex:none;padding:6px 10px}
+.imageHead:has(select:only-child),.imageHead:has(button[hidden]){gap:0}
+.photoTools{margin-top:18px}
+.photoTools #extraProps{display:flex;flex-direction:column}
+.photoTools #extraProps>*{margin-top:0}
+.photoTools .layerReset{order:1}
+.photoTools #effects{margin-top:14px}
+.photoTools #effects>summary{font-size:.92rem}
+.photoTools #effects small[hidden]{display:none}
+@media(max-width:800px){
+ .stage .layerToggle{right:6px;bottom:4px}
+}
+@media(max-width:354px){
+ .toolstrip button.tool[aria-controls]{flex:1 0 40px;font-size:10px}
+ .toolstrip button.tool[aria-controls=pane5]{flex-basis:52px}
+ .toolstrip button.tool[aria-controls=pane6]{flex-basis:56px}
+ .imageHead button{font-size:.8rem}
+}
