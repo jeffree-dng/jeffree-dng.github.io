@@ -61,7 +61,7 @@ window.Lettering=(()=>{
  const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return c};
  const measure=surface(1,1).getContext('2d');
  // Work in a 160-unit em. Density is derived from the export or preview transform.
- function layout(text,font,id,power){
+ function layout(text,font,id,power,tracking=0,wordGap=0){
   measure.font=font;
   const letters=split(text),cells=['c06','c19'].includes(id),narrow=id==='o09',linked=id==='o08';
   const s=narrow?.6:linked?.92:1;
@@ -74,7 +74,8 @@ window.Lettering=(()=>{
    if(id==='o05')y=(i%3-1)*-13*power;
    const item={char,x:x+w/2,y,w,size,angle:wave?.16*power*Math.cos(i*1.6+.4):tilt?.065*power*(i%2?1:-1):0,
     base:(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,scaleX:narrow?.60:1};
-   x+=w;return item
+   x+=i===letters.length-1?w:Math.max(.01,w+1.6*(tracking+(char.trim()?0:wordGap)));
+   return item
   });
   const ref=measure.measureText(text);
   // Keep the natural baseline for Latin letters and punctuation.
@@ -328,12 +329,12 @@ window.Lettering=(()=>{
   g.drawImage(src,pad,pad);
   tile.image=out;tile.w=out.width/res;tile.h=out.height/res
  }
- function bitmap(text,font,fx,scale,shadow,outline,preview){
+ function bitmap(text,font,fx,scale,shadow,outline,preview,tracking,wordGap){
   const img=fx.image;
   if(img&&!sources.has(img))sources.set(img,++serial);
-  const key=JSON.stringify([text,font,fx.id,fx.colors,fx.power,fx.caption,sources.get(img),Math.round(scale*160),shadow,outline,preview]);
+  const key=JSON.stringify([text,font,fx.id,fx.colors,fx.power,fx.caption,sources.get(img),Math.round(scale*160),shadow,outline,preview,tracking,wordGap]);
   if(cache.has(key))return cache.get(key);
-  const plan=layout(text,font,fx.id,fx.power/75);
+  const plan=layout(text,font,fx.id,fx.power/75,tracking,wordGap);
   // Only the interactive preview is capped. Export requests its own density.
   const density=preview?Math.min(scale,1650/(plan.width+160)):scale;
   const item=pixels(plan,fx,density);
@@ -348,8 +349,8 @@ window.Lettering=(()=>{
   }
   return item
  }
- function span(text,font,fx){
-  return layout(text,font.replace(/[\d.]+px/,'160px'),fx.id,fx.power/75).width
+ function span(text,font,fx,tracking,wordGap){
+  return layout(text,font.replace(/[\d.]+px/,'160px'),fx.id,fx.power/75,tracking,wordGap).width
  }
  function draw(g,l,text,x,y,size,index=0){
   if(!text.trim())return;
@@ -362,7 +363,7 @@ window.Lettering=(()=>{
    color:l.fx.strokeColor||'#ff952c'
   }:null;
   const preview=g.canvas.isConnected&&g.canvas.parentElement?.classList.contains('artboard');
-  const tile=bitmap(text,font,recipe,scale,fx.id[0]!=='c'&&!l.fx?.shadow,outline,preview);
+  const tile=bitmap(text,font,recipe,scale,fx.id[0]!=='c'&&!l.fx?.shadow,outline,preview,l.tracking,l.wordGap);
   g.save();
   g.drawImage(tile.image,x-tile.w*ratio/2,y-tile.h*ratio/2,tile.w*ratio,tile.h*ratio);
   g.restore()

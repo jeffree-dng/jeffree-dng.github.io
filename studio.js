@@ -146,9 +146,9 @@ new MutationObserver(ratio).observe(canvas,{attributes:true,attributeFilter:['wi
 let dirty=false;
 const warn=e=>{e.preventDefault();e.returnValue=true};
 function edited(){if(!dirty){dirty=true;window.addEventListener('beforeunload',warn)}}
-function toast(message){
+function toast(message,inline=false){
  main.querySelector('.toast')?.remove();
- const msg=el('div','toast',message);msg.setAttribute('role','status');main.append(msg);setTimeout(()=>msg.remove(),3500)
+ const msg=el('div','toast',message);msg.setAttribute('role','status');(inline?stage:main).append(msg);setTimeout(()=>msg.remove(),inline?2000:3500)
 }
 let projects;
 const exporter=KomaExport({
@@ -171,7 +171,7 @@ window.addEventListener('storage',exporter.update);
 // Snapshot editable data only. Reuse decoded photo references across steps.
 const model=window.KomaModel;
 const alignment=KomaAlignment(artboard,expand);
-Layers.init(canvas,panes[4],model,alignment,()=>window.recordEdit?.());
+Layers.init(canvas,panes[4],model,alignment,()=>window.recordEdit?.(),toast);
 let pendingPhotos=0;
 for(const field of aside.querySelectorAll('input[type=file]')){
  const read=field.onchange;
@@ -300,6 +300,7 @@ for(const name of ['click','input','change'])document.addEventListener(name,e=>{
 for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>record());
 function step(from,to){
  if(main.hidden||busy()||!from.length)return;
+ stage.querySelector('.toast')?.remove();
  restoring=true;typing=null;
  try{
   to.push(current);current=from.pop();

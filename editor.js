@@ -75,7 +75,7 @@
   $('addText').classList.add('primary')
  }
  $('addImage').classList.add('freePhoto');
- photo.prepend($('addImage'),el('small','freeHint','Add a separate photo layer. Drag its corner to resize it.'));
+ photo.prepend($('addImage'),el('small','freeHint','Drag the corner to resize. Drag the right or bottom dot to stretch the image.'));
  addRow.append($('addLetter'));text.prepend(addRow,editor);
  const direction=segment('Writing direction',['Horizontal','Vertical'],i=>{
   const l=Layers.selected();
@@ -86,11 +86,43 @@
  const align=segment('Text alignment',['Left','Center','Right'],i=>{
   Layers.selected().justify=i;Layers.update()
  });
+ const spacing=el('section','textSpacing'),spacingHead=el('div','spacingHead');
+ const fields=new Map();
+ spacingHead.append(el('strong','','Spacing'),btn('Reset',()=>{
+  const l=Layers.selected();
+  for(const key of fields.keys())delete l[key];
+  Layers.update()
+ }));
+ spacing.append(spacingHead);
+ for(const [key,id,name,min,max] of [
+  ['tracking','letterSpacing','Letter spacing',-25,150],
+  ['wordGap','wordSpacing','Word spacing',-20,200],
+  ['leading','lineSpacing','Line spacing',-60,200]
+ ]){
+  const row=el('div','spacingRow'),label=el('label','',name),slider=el('input');
+  Object.assign(slider,{type:'range',id,min,max,step:1,value:0});
+  slider.oninput=()=>{
+   const l=Layers.selected();
+   if(!l?.custom||l.locked||l.hidden||l.photo||l.shape)return;
+   l[key]=+slider.value;label.dataset.value=slider.value+'%';
+   KomaModel.repaint()
+  };
+  function nudge(sign){
+   const b=btn(sign>0?'+':'−',()=>{
+    slider.value=+slider.value+sign;dispatch(slider,'input')
+   });
+   b.setAttribute('aria-label',(sign>0?'Increase ':'Decrease ')+name.toLowerCase());
+   return b
+  }
+  label.htmlFor=id;label.dataset.value='0%';
+  row.append(label,nudge(-1),slider,nudge(1));spacing.append(row);
+  fields.set(key,{slider,label})
+ }
  const note=el('small');
  const editStyle=btn('Font & effects',()=>show(2));
  const editPosition=btn('Position & size',()=>{show(4);setPanel(1)});
  const fast=el('div','line');fast.append(editStyle,editPosition);
- editor.append(words.parentElement,el('strong','','Direction'),direction,el('strong','','Alignment'),align,note,fast);
+ editor.append(words.parentElement,el('strong','','Direction'),direction,el('strong','','Alignment'),align,note,spacing,fast);
  const intro=el('small','textHint','Select a text box on the canvas or add one to set direction and alignment.');
  editor.after(intro);
  if(!KomaModel.blank){
@@ -127,6 +159,9 @@
   editor.disabled=toText.disabled=!!(l?.locked||l?.hidden);
   if(box){
    direction.set(+vertical);align.set(l.justify??1);
+   for(const [key,{label,slider}] of fields){
+    slider.value=l[key]||0;label.dataset.value=slider.value+'%'
+   }
    const labels=vertical?['Top','Middle','Bottom']:['Left','Center','Right'];
    labels.forEach((label,i)=>align.children[i].textContent=label);
    note.textContent=vertical?'Enter starts a column on the left. Drag the top handle to set column height.':'Align lines inside the box. Drag the side handle to set its width.'

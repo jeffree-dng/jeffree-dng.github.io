@@ -7,7 +7,7 @@ window.Layers=(()=>{
  const defaults={shadow:false,shadowColor:'#172039',blur:8,x:4,y:5,strength:70,stroke:false,strokeColor:'#ff952c',width:3};
  function effects(l){return {...defaults,...l.fx}}
  function paintEffect(g,l,paint,outline){
-  if(!l.fx)return paint();
+  if(!l?.fx)return paint();
   const f=effects(l),unit=Math.min(g.canvas.width,g.canvas.height)/1000;
   g.save();
   if(f.shadow){
@@ -27,12 +27,12 @@ window.Layers=(()=>{
  const segment=type=>typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:type}):null;
  const words=segment('word'),chars=segment('grapheme');
  let controls;
- function linesFor(g,text,width,fx){
+ const segments=(s,by)=>by?Array.from(by.segment(s),v=>v.segment):Array.from(s);
+ function linesFor(text,width,measure){
   const lines=text.split('\n');
   if(!width)return lines;
   const out=[];
-  const segments=(s,by)=>by?Array.from(by.segment(s),v=>v.segment):Array.from(s);
-  const fits=s=>(fx?Lettering.span(s,g.font,fx)*em/160:g.measureText(s).width)<=width+.001;
+  const fits=s=>measure(s)<=width+.001;
   for(const paragraph of lines){
    let line='';
    for(const word of segments(paragraph,words)){
@@ -59,7 +59,7 @@ window.Layers=(()=>{
    include(-w/2,-h/2,w/2,h/2);return
   }
   if(l.photo){
-   const s=size/Math.max(l.photo.width,l.photo.height),a=l.photo.width*s,b=l.photo.height*s;
+   const s=size/Math.max(l.photo.width,l.photo.height),a=l.photo.width*s*(l.stretchX||1),b=l.photo.height*s*(l.stretchY||1);
    paintEffect(g,l,()=>g.drawImage(l.photo,-a/2,-b/2,a,b),()=>g.strokeRect(-a/2,-b/2,a,b));
    include(-a/2,-b/2,a/2,b/2);
    return
@@ -73,21 +73,29 @@ window.Layers=(()=>{
    if(!str)return;
    paintEffect(g,l,()=>l.lettering?Lettering.draw(g,l,str,x,y,em,index):g.fillText(str,x,y),()=>g.strokeText(str,x,y))
   };
+  // All three spacing offsets use hundredths of the current font size.
+  const track=(l.tracking||0)*em/100,gap=(l.wordGap||0)*em/100,lead=(l.leading||0)*em/100;
   if(l.vertical){
    // Break only between grapheme clusters. The first column is on the right.
-   const step=em*(l.lettering?1.23:1.08),pitch=em*(l.lettering?1.5:1.25);
-   const columns=[],limit=wrap?Math.max(1,Math.floor(wrap/step)):Infinity;
+   const cell=em*(l.lettering?1.23:1.08),column=em*(l.lettering?1.5:1.25);
+   const pitch=column+lead,columns=[];
+   let height=Math.max(cell,wrap);
    for(const line of l.text.split('\n')){
-    const units=chars?Array.from(chars.segment(line),s=>s.segment):Array.from(line);
-    if(!units.length)columns.push([]);
-    for(let i=0;i<units.length;i+=limit)columns.push(units.slice(i,i+limit))
+    let col=[],y=0;
+    columns.push(col);
+    for(const ch of segments(line,chars)){
+     if(col.length&&wrap&&y+cell>wrap+.001){col=[];columns.push(col);y=0}
+     col.push({ch,y});height=Math.max(height,y+cell);
+     y+=cell+track+(ch.trim()?0:gap)
+    }
    }
-   const height=Math.max(wrap||0,step,...columns.map(col=>col.length*step)),width=columns.length*pitch;
+   const width=column+(columns.length-1)*pitch;
    let index=0;
    columns.forEach((col,j)=>{
-    const x=((columns.length-1)/2-j)*pitch,top=place(height,col.length*step);
-    col.forEach((ch,i)=>{
-     g.save();g.translate(x,top+(i-(col.length-1)/2)*step);
+    const extent=(col.at(-1)?.y||0)+cell;
+    const x=((columns.length-1)/2-j)*pitch,top=place(height,extent)-(extent-cell)/2;
+    col.forEach(({ch,y})=>{
+     g.save();g.translate(x,top+y);
      if('ー〜～…‥「」『』【】（）〔〕〈〉《》［］｛｝()[]{}—＝'.includes(ch))g.rotate(Math.PI/2);
      const m=g.measureText(ch);
      const dx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2;
@@ -99,24 +107,48 @@ window.Layers=(()=>{
    });
    include(-width*k/2,-height*k/2,width*k/2,height*k/2);return
   }
-  const lines=linesFor(g,l.text,wrap,l.lettering),advance=em*(l.lettering?1.55:1.2);
+  const advance=em*(l.lettering?1.55:1.2)+lead;
+  // Keep the browser's shaping at default spacing. For explicit tracking,
+  // use one grapheme plan for wrapping, hit testing, stroke, fill and export.
+  const spaced=!l.lettering&&(track||gap),metrics=new Map();
+  function layout(line){
+   let x=0,left=0,right=0;
+   const glyphs=[];
+   for(const ch of segments(line,chars)){
+    if(!metrics.has(ch))metrics.set(ch,g.measureText(ch));
+    const m=metrics.get(ch),center=x+m.width/2;
+    glyphs.push({ch,center});
+    left=Math.min(left,center-m.actualBoundingBoxLeft);
+    right=Math.max(right,center+m.actualBoundingBoxRight,x+m.width);
+    x+=Math.max(.01,m.width+track+(ch.trim()?0:gap))
+   }
+   return {glyphs,width:right-left,mid:(left+right)/2}
+  }
+  const measure=line=>l.lettering?Lettering.span(line,g.font,l.lettering,l.tracking,l.wordGap)*em/160:
+   spaced?layout(line).width:g.measureText(line).width;
+  const lines=linesFor(l.text,wrap,measure);
   let half=wrap/2,top=Infinity,bottom=-Infinity;
-  const widths=lines.map((line,i)=>{
+  const plans=lines.map((line,i)=>{
    if(l.lettering){
-    const w=Lettering.span(line,g.font,l.lettering)*em/160+em*.38;
-    half=Math.max(half,w/2);
-    top=-advance/2;bottom=advance*(lines.length-.5);return w
+    const width=measure(line)+em*.38;
+    half=Math.max(half,width/2);
+    top=-em*.775;bottom=advance*(lines.length-1)+em*.775;return {width}
    }
    const m=g.measureText(line||'M');
-   const span=Math.max(m.actualBoundingBoxLeft*2,m.actualBoundingBoxRight*2,m.width);
-   half=Math.max(half,span/2);
+   const plan=spaced?layout(line):{width:Math.max(m.actualBoundingBoxLeft*2,m.actualBoundingBoxRight*2,m.width)};
+   half=Math.max(half,plan.width/2);
    top=Math.min(top,i*advance-m.actualBoundingBoxAscent);
    bottom=Math.max(bottom,i*advance+m.actualBoundingBoxDescent);
-   return span
+   return plan
   });
   const mid=(top+bottom)/2;
   include(-half*k,(top-mid)*k,half*k,(bottom-mid)*k);
-  lines.forEach((line,i)=>paint(line,place(2*half,widths[i]),i*advance-mid))
+  lines.forEach((line,i)=>{
+   const plan=plans[i],x=place(2*half,plan.width),y=i*advance-mid;
+   if(!spaced)return paint(line,x,y);
+   const run=method=>{for(const {ch,center} of plan.glyphs)g[method](ch,x+center-plan.mid,y)};
+   paintEffect(g,l,()=>run('fillText'),()=>run('strokeText'))
+  })
  }
 
  function paper(g,w,h,color){
@@ -302,7 +334,7 @@ window.Layers=(()=>{
   };
   $('copyStyle').onclick=()=>{
    const l=selected();
-   clipboard={shape:!!l.shape,vertical:l.vertical,justify:l.justify,photo:!!l.photo,custom:!!l.custom,size:l.size??100,opacity:l.opacity??100,
+   clipboard={shape:!!l.shape,vertical:l.vertical,justify:l.justify,tracking:l.tracking,wordGap:l.wordGap,leading:l.leading,photo:!!l.photo,custom:!!l.custom,size:l.size??100,opacity:l.opacity??100,
     lettering:Lettering.copy(l.lettering),color:l.color||styles.get(l),font:l.fixedFont||$('font').value,fx:l.fx&&{...l.fx}};
    selectionUI();$('layerTip').textContent='Style copied. Select a matching layer and tap Paste style.'
   };
@@ -315,7 +347,7 @@ window.Layers=(()=>{
     if(!!l.custom===s.custom&&marked.size===1)controls.resize(l,s.size);
     if(l.shape)l.color=s.color;
     else if(!l.photo){
-     if(l.custom&&s.custom){l.vertical=s.vertical;l.justify=s.justify}
+     if(l.custom&&s.custom){l.vertical=s.vertical;l.justify=s.justify;l.tracking=s.tracking;l.wordGap=s.wordGap;l.leading=s.leading}
      if(s.color)l.color=s.color;
      l.fixedFont=s.font;
      if(s.lettering)l.lettering=Lettering.copy(s.lettering);else delete l.lettering
@@ -334,7 +366,8 @@ window.Layers=(()=>{
   input.value=l?.size??100;
   input.setAttribute('aria-valuetext',input.value+'%');
   if(!typing)$('layerPercent').value=input.value;
-  $('unwrapLayer').textContent=l?.vertical?'Auto height':'Auto width';$('unwrapLayer').hidden=!l?.wrapEm
+  $('unwrapLayer').textContent=l?.photo?'Restore ratio':l?.vertical?'Auto height':'Auto width';
+  $('unwrapLayer').hidden=l?.photo?!(l.stretchX||l.stretchY):!l?.wrapEm
  }
  function sync(){
   window.syncLettering?.(marked.size>1);window.syncTools?.(marked.size>1);
@@ -397,6 +430,7 @@ window.Layers=(()=>{
   $('layerWords').value=l.text||'';syncSize();
   $('layerOpacity').value=l.opacity??100;
   $('layerTip').textContent=l.locked?'Unlock this layer to edit it.':l.name==='Photos'?'Use Photos to reframe your images.':
+    l.photo?'Drag the right or bottom dot to stretch. Drag the corner to resize proportionally.':
     l.shape?'Drag to move. Use the side handle to adjust width.':l.custom&&!l.photo?'Drag to move. Use the corner to resize, the side to wrap text and the curve to rotate.':
     'Drag to move. Use a dot to resize and the curve to rotate.';
   if(l.source)$('layerTip').textContent='Template copy · Shared text, independent position and style.';
@@ -437,7 +471,16 @@ window.Layers=(()=>{
    else if(!photo&&e.dataset.photoLock){e.disabled=false;delete e.dataset.photoLock}
   });
  }
- function init(canvas,container,api,alignment,edited){
+ // A rotated rectangle can clear a corner before its axis-aligned bounds do.
+ function outside(b){
+  if(!b)return false;
+  const w=c.width/2,h=c.height/2,a=b.width*w,d=b.height*h;
+  const x=(2*b.cx-1)*w,y=(2*b.cy-1)*h;
+  const co=Math.cos(b.angle),si=Math.sin(b.angle),u=Math.abs(co),v=Math.abs(si);
+  return Math.abs(x)>=w+a*u+d*v||Math.abs(y)>=h+a*v+d*u||
+   Math.abs(x*co+y*si)>=a+w*u+h*v||Math.abs(y*co-x*si)>=d+w*v+h*u
+ }
+ function init(canvas,container,api,alignment,edited,toast){
   c=canvas;pane=container;model=api;model.repaint();
   focus(list.find(l=>l.name!=='Photos')||list[0]);
   pane.innerHTML=`
@@ -481,11 +524,16 @@ window.Layers=(()=>{
   $('origin').onclick=()=>{selected().x=selected().y=0;update();controls.show()};
   $('resetLayer').onclick=()=>{
    const l=selected();
-   for(const key of ['angle','wrapEm','stretch','px','py','size'])delete l[key];
+   for(const key of ['angle','wrapEm','stretch','stretchX','stretchY','px','py','size'])delete l[key];
    if(l.custom)l.size=l.photo?50:l.shape?27:8;
    update();controls.show();edited()
   };
-  $('unwrapLayer').onclick=()=>{delete selected().wrapEm;update();controls.show();edited()};
+  $('unwrapLayer').onclick=()=>{
+   const l=selected();
+   if(l.photo){delete l.stretchX;delete l.stretchY}
+   else delete l.wrapEm;
+   update();controls.show()
+  };
   $('layerWords').oninput=e=>{controls.show();selected().text=e.target.value;window.syncLettering?.();$('stack').querySelector('[aria-pressed=true]').textContent=e.target.value.trim()||active;model.repaint()};
   function setSize(e){
    const n=e.target.valueAsNumber;
@@ -534,21 +582,21 @@ window.Layers=(()=>{
    if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<2)return;
    drag.moved=true;
    const r=c.getBoundingClientRect(),[x,y]=coords(e,r);
-   let maxX=.96,maxY=.96;
-   if(l.custom){
-    // Pan a large layer across its full extent without losing it on the short axis.
-    const b=boxes.get(l),co=Math.abs(Math.cos(b.angle)),si=Math.abs(Math.sin(b.angle));
-    maxX=Math.max(.49,(b.width*co+b.height*si*c.height/c.width)/2);
-    maxY=Math.max(.49,(b.height*co+b.width*si*c.width/c.height)/2)
-   }
-   const clamp=(n,limit)=>Math.min(limit,Math.max(-limit,n));
-   let dx=clamp(x-drag.x,maxX),dy=clamp(y-drag.y,maxY);
-   if(snap&&!e.altKey)[dx,dy]=snap(dx,dy,Math.max(maxX,maxY),r);
+   let dx=x-drag.x,dy=y-drag.y;
+   if(snap&&!e.altKey)[dx,dy]=snap(dx,dy,Infinity,r);
    else alignment.reset();
    if(l.multi){
     for(const p of drag.poses){p.layer.x=p.x+dx;p.layer.y=p.y+dy}
-   }else{l.x=clamp(dx,maxX);l.y=clamp(dy,maxY)}
-   model.repaint()
+   }else{l.x=dx;l.y=dy}
+   model.repaint();
+   // Test the selection as a unit. A partially visible group stays intact.
+   if(outside(boxes.get(l))){
+    const removed=new Set(drag.poses.map(p=>p.layer));
+    drag=null;alignment.reset();controls.show(false);
+    list=list.filter(layer=>!removed.has(layer));
+    focus(list.at(-1));update();
+    toast?.((removed.size===1?'Layer':removed.size+' layers')+' removed. Tap Undo to restore.',true)
+   }
   },true);
   function finish(e){
    if(!drag||(e&&e.pointerId!==drag.id))return;

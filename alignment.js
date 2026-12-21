@@ -45,10 +45,13 @@ window.KomaAlignment=(()=>{
   function offer(value,index,kind,other){
    if(value<0||value>1)return;
    const shift=value-a[index],distance=Math.abs(shift-delta)*pixels;
+   // A guide at the edge must never pull the last visible pixels off the page.
+   if(a[1]+shift>=1-1e-9||a[2]+shift<=1e-9)return;
    if(shift<min||shift>max||(!lock&&distance>p.strength))return;
    if(!best||distance<best.distance-1e-7)best={value,shift,distance,kind,other}
   }
   if(lock){
+   if(a[0]+delta<0||a[0]+delta>1)return;
    const first=Math.max(0,Math.ceil((a[0]+min)*n-1e-9));
    const last=Math.min(n,Math.floor((a[0]+max)*n+1e-9));
    if(first<=last)offer(Math.max(first,Math.min(last,Math.round((a[0]+delta)*n)))/n,0,'grid')

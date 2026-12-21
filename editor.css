@@ -118,3 +118,12 @@ div.templateHeading{padding-top:8px}
  .toolstrip button.tool[aria-controls=pane3]{flex-basis:40px}
 }
 
+
+.textSpacing{border-top:1px solid var(--edge);margin-top:14px;padding-top:10px}
+.spacingHead{display:flex;align-items:center;justify-content:space-between}
+.spacingHead strong{margin:0}
+.spacingHead button{font-size:.8125rem;min-height:36px;padding:4px 12px}
+.spacingRow{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;gap:2px 10px;margin-top:9px}
+.spacingRow label{grid-column:1/-1}
+.spacingRow button{min-height:38px;padding:0;font-size:1.125rem}
+.spacingRow input{margin:0}
